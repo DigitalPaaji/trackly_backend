@@ -1,0 +1,362 @@
+import type { Request, Response } from "express";
+import Lead from "./Leads.model";
+import LeadSetup from "../LeadSetup/LeadSetup.model";
+
+
+export const CreateController = async(req:Request,res:Response)=>{
+  try {
+
+    const {fields,uniqueFields }   = req.body;   
+     const auth = res.locals.auth;
+         
+        let createData: any = {};
+         let adminId: string;
+        let createby: string;
+        let createbyModel: "Admin" | "SubUser";
+
+    
+    if (auth.role === "admin") {
+      adminId = auth.data._id;
+      createby = auth.data._id;
+      createbyModel = "Admin";
+
+    }else if (auth.role === "subuser") {
+      if (!auth.data.permissions.includes("Create Lead")) {
+        return res.status(401).json({
+          success: false,
+          message: "Access Denied ⚠",
+        });
+      }
+
+ adminId = auth.data.admin_id;
+      createby = auth.data._id;
+      createbyModel = "SubUser";
+
+    }
+else {
+      return res.status(401).json({
+        success: false,
+        message: "Access Denied ⚠",
+      });
+    }
+
+
+
+  if (Array.isArray(uniqueFields) && uniqueFields.length > 0) {
+
+      const duplicateConditions = uniqueFields
+        .filter((key: string) => {
+          return (
+            fields[key] !== undefined &&
+            fields[key] !== null &&
+            String(fields[key]).trim() !== ""
+          );
+        })
+        .map((key: string) => ({
+          [`fields.${key}`]: String(fields[key]).trim(),
+        }));
+
+      if (duplicateConditions.length > 0) {
+
+        const existingLead = await Lead.findOne({
+          admin_id: adminId,
+          $or: duplicateConditions,
+        });
+
+        if (existingLead) {
+          return res.status(409).json({
+            success: false,
+            message: "Lead already exists with a unique field",
+          });
+        }
+      }
+    }
+
+    // Create lead
+    createData = {
+      admin_id: adminId,
+      createby,
+      createbyModel,
+      fields,
+    };
+
+    const lead = await Lead.create(createData);
+
+    return res.status(201).json({
+      success: true,
+      lead,
+      message: "Lead created successfully",
+    });
+
+
+
+
+} catch (error) {
+    return res.status(500).json({success:false,message:error})
+}
+}
+
+export const getAll = async(req:Request,res:Response) =>{
+try {
+
+    const auth = res.locals.auth;
+     // Pagination
+    const page = Math.max(Number(req.query.page) || 1, 1);
+    const limit = Math.min(
+      Math.max(Number(req.query.limit) || 25, 1),
+      100
+    );
+    const skip = (page - 1) * limit;
+    const status = String(req.query.status || "").trim();
+    let adminID = auth.data._id 
+
+
+ if (auth.role === "subuser") {
+  if (!auth.data.permissions.includes("View Lead")) {
+        return res.status(401).json({
+          success: false,
+          message: "Access Denied ⚠",
+        }); 
+      
+      }
+   
+         adminID = auth.data.adminId 
+
+ }
+
+
+ const leadTable = await LeadSetup.findOne({
+      admin: adminID,
+    }).lean();
+   if(!leadTable){
+      return res.status(404).json({
+        success: false,
+        message: "Lead setup not found",
+      });
+   }
+
+
+
+
+ const filter: any = {
+      admin_id: adminID,
+   
+    };
+
+    if(status){
+   filter.status=status
+    }
+const [allLeads, totalLeads] = await Promise.all([
+  Lead.find(filter)
+    .select("_id    fields  nextFollowup status  updatedAt")
+    .sort({ createdAt: -1 })
+    .skip(skip)
+    .limit(limit)
+    .lean(),
+
+  Lead.countDocuments(filter),
+]);
+
+// Only show fields configured in showInTable
+const visibleFields = leadTable.showInTable || [];
+
+const formattedLeads = allLeads.map((lead: any) => {
+  const fields: Record<string, string> = {};
+
+  visibleFields.forEach((item: string) => {
+    fields[item] = lead.fields?.get
+      ? lead.fields.get(item) || ""
+      : lead.fields?.[item] || "";
+  });
+
+  return {
+    ...lead,
+    fields,
+  };
+});
+
+ return res.status(200).json({
+      success: true,
+      message: "Leads fetched successfully",
+      data: formattedLeads,
+      pagination: {
+        total: totalLeads,
+        page,
+        limit,
+        totalPages: Math.ceil(totalLeads / limit),
+        hasNextPage: page * limit < totalLeads,
+        hasPrevPage: page > 1,
+      },
+    });
+
+
+
+
+
+} catch (error : any) {
+       return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+      error: error.message,
+    });
+}
+
+}
+
+export const getLeadSetup = async(req:Request,res:Response)=>{
+  try {
+        const auth = res.locals.auth;
+          
+              let setup
+     if(auth.role=="admin"){
+           setup = await LeadSetup.findOne({admin:auth.data._id})
+
+    }else if(auth.role=="subuser"){
+        if(!auth.data.permissions.includes("Create Lead")){
+          return res.status(401).json({success:false,message:"Access Denied ⚠"})
+        }
+      setup = await LeadSetup.findOne({admin:auth.data.adminId})
+     } 
+        
+return res.status(201).json({success:true,setup})
+
+
+} catch (error) {
+    return res.status(500).json({success:false,message:error})
+}
+}
+
+
+export const getSingleLead = async(req:Request,res:Response)=>{
+  try {
+     const apitype= req.query.apitype || "view"
+     const LeadId = req.params.id;
+     const auth = res.locals.auth;      
+
+
+  if (auth.role === "subuser" && !auth.data.permissions.includes("View Lead")) {
+        return res.status(401).json({
+          success: false,
+          message: "Access Denied ⚠",
+        }); 
+      
+      }
+   
+      let lead ;
+      if(apitype=="view"){
+
+        lead = await Lead.findById(LeadId).populate("createby","name").lean()
+      } 
+      else{
+         if (auth.role === "subuser" && !auth.data.permissions.includes("Edit Lead")) {
+        return res.status(401).json({
+          success: false,
+          message: "Access Denied ⚠",
+        }); 
+      
+      }
+        lead = await Lead.findById(LeadId).populate("createby","name").lean()
+      }
+ 
+   return res.status(200).json({success:true,lead:{...lead,role:auth.role}})
+
+  } catch (error) {
+    return res.status(500).json({success:false,message:error})
+  }
+}
+
+export const UpdateLead = async (req:Request,res:Response)=>{
+  try {
+    
+      const leadId = req.params.id;
+      const {fields,uniqueFields ,status}   = req.body;   
+      const auth = res.locals.auth;
+          
+  
+
+
+      
+         let adminId: string;
+      
+
+    
+    if (auth.role === "admin") {
+      adminId = auth.data._id;
+    
+
+    }else if (auth.role === "subuser") {
+      if (!auth.data.permissions.includes("Create Lead")) {
+        return res.status(401).json({
+          success: false,
+          message: "Access Denied ⚠",
+        });
+      }
+
+ adminId = auth.data.admin_id;
+   
+
+    }
+else {
+      return res.status(401).json({
+        success: false,
+        message: "Access Denied ⚠",
+      });
+    }
+
+const mylead = await Lead.findById(leadId)
+if(!mylead){
+  return res.status(401).json({
+        success: false,
+        message: "Lead not found",
+      });
+}
+
+  if (Array.isArray(uniqueFields) && uniqueFields.length > 0) {
+
+      const duplicateConditions = uniqueFields
+        .filter((key: string) => {
+          return (
+            fields[key] !== undefined &&
+            fields[key] !== null &&
+            String(fields[key]).trim() !== ""
+          );
+        })
+        .map((key: string) => ({
+          [`fields.${key}`]: String(fields[key]).trim(),
+        }));
+
+      if (duplicateConditions.length > 0) {
+
+        const existingLead = await Lead.findOne({
+          admin_id: adminId,
+          _id: { $ne: mylead._id },
+          $or: duplicateConditions,
+        });
+
+        if (existingLead) {
+          return res.status(409).json({
+            success: false,
+            message: "Lead already exists with a unique field",
+          });
+        }
+      }
+    }
+
+
+
+mylead.fields=fields
+mylead.status=status
+
+ await mylead.save()
+
+    return res.status(201).json({
+      success: true,
+      lead:mylead,
+      message: "Lead created successfully",
+    });
+
+
+  } catch (error) {
+  return res.status(500).json({success:false,message:error})
+  }
+}
