@@ -5,6 +5,11 @@ import jwt from "jsonwebtoken";
 import { emailQueue } from "../../queues/email.queue";
 import LeadSetup, { ILeadField } from "../LeadSetup/LeadSetup.model";
 import LeadPackage from "../leadpackages/leadPackage.model";
+import mongoose from "mongoose";
+import Lead from "../Leads/Leads.model";
+import { SubUser } from "../Subuser/Subuser.model";
+import FollowUp from "../followups/followups.model";
+import BuyPack from "../buysub/buyPackage.model";
 
 
 
@@ -433,6 +438,400 @@ try {
 
 
 
+
+
+// Get current and previous 5 months using Indian timezone
+const getMonthRange = () => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "numeric",
+  }).formatToParts(new Date());
+
+  const year = Number(parts.find((p) => p.type === "year")?.value);
+  const month = Number(parts.find((p) => p.type === "month")?.value);
+
+  const currentMonth = new Date(Date.UTC(year, month - 1, 1));
+
+  const months: { key: string; label: string }[] = [];
+
+  for (let i = 5; i >= 0; i--) {
+    const date = new Date(
+      Date.UTC(currentMonth.getUTCFullYear(), currentMonth.getUTCMonth() - i, 1)
+    );
+
+    const key = `${date.getUTCFullYear()}-${String(
+      date.getUTCMonth() + 1
+    ).padStart(2, "0")}`;
+
+    months.push({
+      key,
+      label: date.toLocaleString("en-US", {
+        month: "short",
+        timeZone: "UTC",
+      }),
+    });
+  }
+
+  const firstMonth = new Date(
+    Date.UTC(year, month - 1 - 5, 1) - 330 * 60 * 1000
+  );
+
+  const nextMonth = new Date(
+    Date.UTC(year, month, 1) - 330 * 60 * 1000
+  );
+
+  return { months, firstMonth, nextMonth };
+};
+
+
+
+
+
+
+
+
+export const getDashboardDataAdmin = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const admin = res.locals.admin;
+
+    if (!admin?._id) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized admin",
+      });
+    }
+
+    const adminId = new mongoose.Types.ObjectId(
+      String(admin._id)
+    );
+
+    const now = new Date();
+
+    const { months, firstMonth, nextMonth } = getMonthRange();
+
+    const monthKeys = months.map((m) => m.key);
+
+    const leadMatch = {
+      admin_id: adminId,
+    };
+
+    const followupMatch = {
+      admin_id: adminId,
+    };
+
+    const purchaseMatch = {
+      admin_id: adminId,
+    };
+
+    // Run dashboard queries together
+    const [
+      totalLeads,
+      totalSubUsers,
+      totalFollowups,
+      upcomingFollowups,
+      overdueFollowups,
+      leadStatusData,
+      monthlyLeadData,
+      monthlyFollowupData,
+      totalPackagePurchases,
+      totalSpentData,
+      monthlyPurchaseData,
+      recentLeads,
+    ] = await Promise.all([
+
+      // Total leads of organization
+      Lead.countDocuments(leadMatch),
+
+      // Total subusers
+      SubUser.countDocuments({
+        adminId,
+      }),
+
+      // All followup notes created by admin and subusers
+      FollowUp.countDocuments(followupMatch),
+
+      // Upcoming scheduled followups
+      Lead.countDocuments({
+        ...leadMatch,
+        nextFollowup: { $gte: now },
+      }),
+
+      // Overdue scheduled followups
+      Lead.countDocuments({
+        ...leadMatch,
+        nextFollowup: {
+          $ne: null,
+          $lt: now,
+        },
+      }),
+
+      // Lead status chart
+      Lead.aggregate([
+        { $match: leadMatch },
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+          },
+        },
+      ]),
+
+      // Monthly leads
+      Lead.aggregate([
+        {
+          $match: {
+            ...leadMatch,
+            createdAt: {
+              $gte: firstMonth,
+              $lt: nextMonth,
+            },
+          },
+        },
+        {
+          $group: {
+            _id: {
+              $dateToString: {
+                format: "%Y-%m",
+                date: "$createdAt",
+                timezone: "Asia/Kolkata",
+              },
+            },
+            count: { $sum: 1 },
+          },
+        },
+      ]),
+
+      // Monthly followups
+      FollowUp.aggregate([
+        {
+          $match: {
+            ...followupMatch,
+            createdAt: {
+              $gte: firstMonth,
+              $lt: nextMonth,
+            },
+          },
+        },
+        {
+          $group: {
+            _id: {
+              $dateToString: {
+                format: "%Y-%m",
+                date: "$createdAt",
+                timezone: "Asia/Kolkata",
+              },
+            },
+            count: { $sum: 1 },
+          },
+        },
+      ]),
+
+      // Total package purchases
+      BuyPack.countDocuments(purchaseMatch),
+
+      // Total money spent on packages
+      BuyPack.aggregate([
+        { $match: purchaseMatch },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: "$amount" },
+          },
+        },
+      ]),
+
+      // Monthly package purchases
+      BuyPack.aggregate([
+        {
+          $match: {
+            ...purchaseMatch,
+            createdAt: {
+              $gte: firstMonth,
+              $lt: nextMonth,
+            },
+          },
+        },
+        {
+          $group: {
+            _id: {
+              $dateToString: {
+                format: "%Y-%m",
+                date: "$createdAt",
+                timezone: "Asia/Kolkata",
+              },
+            },
+            amount: { $sum: "$amount" },
+            count: { $sum: 1 },
+          },
+        },
+      ]),
+
+      // Recent leads
+      Lead.find(leadMatch)
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .select("fields status nextFollowup createdAt createbyModel")
+        .lean(),
+    ]);
+
+    // Fixed lead status order
+    const statuses = [
+      "new",
+      "contacted",
+      "interested",
+      "converted",
+      "lost",
+    ];
+
+    const statusLabels = [
+      "New",
+      "Contacted",
+      "Interested",
+      "Converted",
+      "Lost",
+    ];
+
+    const statusColors = [
+      "#3B82F6",
+      "#8B5CF6",
+      "#F59E0B",
+      "#10B981",
+      "#EF4444",
+    ];
+
+    const leadStatusMap = new Map(
+      leadStatusData.map((item) => [
+        item._id,
+        item.count,
+      ])
+    );
+
+    const leadStatusChart = {
+      labels: statusLabels,
+      datasets: [
+        {
+          label: "Leads",
+          data: statuses.map(
+            (status) => leadStatusMap.get(status) || 0
+          ),
+          backgroundColor: statusColors,
+          borderWidth: 0,
+        },
+      ],
+    };
+
+    // Convert monthly aggregation into chart data
+    const monthlyLeadMap = new Map(
+      monthlyLeadData.map((item) => [
+        item._id,
+        item.count,
+      ])
+    );
+
+    const monthlyFollowupMap = new Map(
+      monthlyFollowupData.map((item) => [
+        item._id,
+        item.count,
+      ])
+    );
+
+    const monthlyPurchaseMap = new Map(
+      monthlyPurchaseData.map((item) => [
+        item._id,
+        item.amount,
+      ])
+    );
+
+    const monthlyPurchaseCountMap = new Map(
+      monthlyPurchaseData.map((item) => [
+        item._id,
+        item.count,
+      ])
+    );
+
+    const labels = months.map((m) => m.label);
+
+    const monthlyLeadsChart = {
+      labels,
+      datasets: [
+        {
+          label: "New Leads",
+          data: monthKeys.map(
+            (key) => monthlyLeadMap.get(key) || 0
+          ),
+          backgroundColor: "#3B82F6",
+          borderRadius: 6,
+        },
+      ],
+    };
+
+    const monthlyFollowupsChart = {
+      labels,
+      datasets: [
+        {
+          label: "Follow-ups",
+          data: monthKeys.map(
+            (key) => monthlyFollowupMap.get(key) || 0
+          ),
+          borderColor: "#8B5CF6",
+          backgroundColor: "rgba(139,92,246,0.15)",
+          fill: true,
+          tension: 0.4,
+        },
+      ],
+    };
+
+    const monthlyPurchasesChart = {
+      labels,
+      datasets: [
+        {
+          label: "Package Purchase Amount",
+          data: monthKeys.map(
+            (key) => monthlyPurchaseMap.get(key) || 0
+          ),
+          backgroundColor: "#10B981",
+          borderRadius: 6,
+        },
+      ],
+    };
+
+    return res.status(200).json({
+      success: true,
+      message: "Admin dashboard data fetched successfully",
+
+      stats: {
+        totalLeads,
+        totalSubUsers,
+        totalFollowups,
+        upcomingFollowups,
+        overdueFollowups,
+        totalPackagePurchases,
+        totalSpent: totalSpentData[0]?.total || 0,
+      },
+
+      charts: {
+        leadStatus: leadStatusChart,
+        monthlyLeads: monthlyLeadsChart,
+        monthlyFollowups: monthlyFollowupsChart,
+        monthlyPurchases: monthlyPurchasesChart,
+      },
+
+      recentLeads,
+    });
+
+  } catch (error) {
+    console.error("Admin Dashboard Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch dashboard data",
+    });
+  }
+};
 
 
 

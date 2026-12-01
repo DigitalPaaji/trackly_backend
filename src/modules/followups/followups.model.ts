@@ -1,14 +1,23 @@
 import mongoose, { model } from "mongoose";
+import { Types } from "mongoose";
 import { Schema } from "mongoose";
 
-
-const followUpSchema = new Schema({
+export interface IFollowUp {
+  admin_id: mongoose.Types.ObjectId;
+  createby: mongoose.Types.ObjectId;
+  createbyModel: "Admin" | "SubUser";
+  lead_id: Types.ObjectId;
+  note: string;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+const followUpSchema = new Schema<IFollowUp>({
      admin_id:{
-        type:mongoose.Schema.Types.ObjectId,
+        type:mongoose.Types.ObjectId,
         ref:"Admin"
     },
      createby:{
-        type:mongoose.Schema.Types.ObjectId,
+        type:mongoose.Types.ObjectId,
         required: true,
         refPath:"createbyModel"
     },
@@ -27,7 +36,7 @@ const followUpSchema = new Schema({
 
 
 
-const FollowUp = model("FollowUp",followUpSchema);
+const FollowUp = model<IFollowUp>("FollowUp",followUpSchema);
 
 
 export default FollowUp;

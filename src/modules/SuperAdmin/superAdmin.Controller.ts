@@ -116,10 +116,7 @@ export const createSuperAdmin = async (
 };
 
 
-export const loginSuperAdmin = async (
-  req: Request,
-  res: Response
-): Promise<void> => {
+export const loginSuperAdmin = async (req: Request,res: Response)=> {
   try {
     const { email, password } = req.body;
 

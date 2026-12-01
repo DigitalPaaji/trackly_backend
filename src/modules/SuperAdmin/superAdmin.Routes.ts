@@ -8,5 +8,5 @@ routes.post("/create",createSuperAdmin)
 routes.post("/login",loginSuperAdmin)
 routes.get("/getsuperadmin",verifySuperAdminMid,verifyAdmin)
 routes.get("/logout",verifySuperAdminMid,logoutSuperAdmin)
-
+   
 export default routes

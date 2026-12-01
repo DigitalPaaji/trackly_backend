@@ -10,6 +10,7 @@ import leadPackageRoutes from "./modules/leadpackages/leadPackage.Routes"
 import buyPackageRoutes from "./modules/buysub/buyPackage.Routes"
 import leadRoutes from "./modules/Leads/lead.Routes"
 import followupRoutes from "./modules/followups/followup.routes"
+import allRoutes from "./modules/all/all.routes"
 
 
 
@@ -24,6 +25,7 @@ app.use(cors({
     credentials: true,
   }))  
 app.use(express.json())
+
 app.get("/ping",(req,res)=>{
     return res.send("pong crm")
 })   
@@ -31,6 +33,7 @@ app.get("/ping",(req,res)=>{
 
 
 
+app.use("/api/v1/all",allRoutes)
 app.use("/api/v1/super-admin/auth",SuperAdminAuthRoute)
 
 

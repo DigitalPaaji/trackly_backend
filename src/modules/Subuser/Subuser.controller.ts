@@ -4,6 +4,9 @@ import { SubUser } from "./Subuser.model";
 import bcrypt from "bcryptjs"
 import { emailQueue } from "../../queues/email.queue";
 import jwt from "jsonwebtoken"
+import mongoose from "mongoose";
+import Lead from "../Leads/Leads.model";
+import FollowUp from "../followups/followups.model";
 export const CreateSubuser = async(req:Request,res:Response)=>{
     try {
         const admin = res.locals.admin;
@@ -220,31 +223,291 @@ export const loginSubUser = async (req: Request, res: Response) => {
 
 
 
-
-
-export const subUserLogout = async (req: Request, res: Response) => {
+export const SubuserDashboardData = async (
+  req: Request,
+  res: Response
+) => {
   try {
-    res.clearCookie("admin_token", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
+    const subuser = res.locals.subuser;
+
+   
+
+    const subuserId = new mongoose.Types.ObjectId(subuser._id);
+    const adminId = new mongoose.Types.ObjectId(subuser.adminId);
+
+    const now = new Date();
+
+    // Last 6 months start date (IST)
+    const currentMonth = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) -
+      330 * 60 * 1000
+    );
+
+    currentMonth.setUTCMonth(currentMonth.getUTCMonth() - 5);
+
+    const leadFilter = {
+      admin_id: adminId,
+      createby: subuserId,
+      createbyModel: "SubUser",
+    };
+
+    const followupFilter = {
+      admin_id: adminId,
+      createby: subuserId,
+      createbyModel: "SubUser" as const,
+    };
+
+    // 1. Total leads
+    // 2. Lead status chart
+    // 3. Monthly leads chart
+    // 4. Total followups
+    // 5. Monthly followups chart
+    // 6. Upcoming followups
+    // 7. Overdue followups
+
+    const [
+      totalLeads,
+      totalFollowups,
+      statusData,
+      monthlyLeadData,
+      monthlyFollowupData,
+      upcomingFollowups,
+      overdueFollowups,
+      recentLeads,
+    ] = await Promise.all([
+
+      // Total Leads
+      Lead.countDocuments(leadFilter),
+
+      // Total Followups created by subuser
+      FollowUp.countDocuments(followupFilter),  
+
+      // Leads by status
+      Lead.aggregate([
+        {
+          $match: leadFilter,
+        },
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+          },
+        },
+      ]),
+
+      // Monthly Leads - Last 6 Months
+      Lead.aggregate([
+        {
+          $match: {
+            ...leadFilter,
+            createdAt: { $gte: currentMonth, $lte: now },
+          },
+        },
+        {
+          $group: {
+            _id: {
+              $dateToString: {
+                format: "%Y-%m",
+                date: "$createdAt",
+                timezone: "Asia/Kolkata",
+              },
+            },
+            count: { $sum: 1 },
+          },
+        },
+        {
+          $sort: { _id: 1 },
+        },
+      ]),
+
+      // Monthly Followups - Last 6 Months
+      FollowUp.aggregate([
+        {
+          $match: {
+            ...followupFilter,
+            createdAt: { $gte: currentMonth, $lte: now },
+          },
+        },
+        {
+          $group: {
+            _id: {
+              $dateToString: {
+                format: "%Y-%m",
+                date: "$createdAt",
+                timezone: "Asia/Kolkata",
+              },
+            },
+            count: { $sum: 1 },
+          },
+        },
+        {
+          $sort: { _id: 1 },
+        },
+      ]),
+
+      // Upcoming followups on subuser-created leads
+      Lead.countDocuments({
+        ...leadFilter,
+        nextFollowup: { $gte: now },
+      }),
+
+      // Overdue followups
+      Lead.countDocuments({
+        ...leadFilter,
+        nextFollowup: {
+          $ne: null,
+          $lt: now,
+        },
+      }),
+
+      // Recent leads
+      Lead.find(leadFilter)
+        .select("_id fields status nextFollowup createdAt")
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .lean(),
+
+    ]);
+
+    // Fixed lead status order
+    const statusLabels = [
+      "new",
+      "contacted",
+      "interested",
+      "converted",
+      "lost",
+    ];
+
+    const statusCounts = statusLabels.map((status) => {
+      const found = statusData.find(
+        (item: any) => item._id === status
+      );
+
+      return found?.count || 0;
+    });
+
+    // Generate last 6 month labels
+    const monthLabels: string[] = [];
+    const monthKeys: string[] = [];
+
+    for (let i = 0; i < 6; i++) {
+      const date = new Date(currentMonth);
+      date.setUTCMonth(date.getUTCMonth() + i);
+
+      const key = `${date.getUTCFullYear()}-${String(
+        date.getUTCMonth() + 1
+      ).padStart(2, "0")}`;
+
+      monthKeys.push(key);
+
+      monthLabels.push(
+        date.toLocaleDateString("en-IN", {
+          month: "short",
+          timeZone: "UTC",
+        })
+      );
+    }
+
+    // Monthly chart values
+    const monthlyLeads = monthKeys.map((month) => {
+      const found = monthlyLeadData.find(
+        (item: any) => item._id === month
+      );
+
+      return found?.count || 0;
+    });
+
+    const monthlyFollowups = monthKeys.map((month) => {
+      const found = monthlyFollowupData.find(
+        (item: any) => item._id === month
+      );
+
+      return found?.count || 0;
     });
 
     return res.status(200).json({
       success: true,
-      message: "Logout successful",
+      message: "Dashboard data fetched successfully",
+
+      stats: {
+        totalLeads,
+        totalFollowups,
+        upcomingFollowups,
+        overdueFollowups,
+      },
+
+      charts: {
+
+        // Doughnut Chart
+        leadStatus: {
+          labels: statusLabels.map(
+            (item) =>
+              item.charAt(0).toUpperCase() + item.slice(1)
+          ),
+          datasets: [
+            {
+              label: "Leads",
+              data: statusCounts,
+              backgroundColor: [
+                "#3B82F6",
+                "#8B5CF6",
+                "#F59E0B",
+                "#10B981",
+                "#EF4444",
+              ],
+              borderWidth: 0,
+            },
+          ],
+        },
+
+        // Monthly Leads Bar Chart
+        monthlyLeads: {
+          labels: monthLabels,
+          datasets: [
+            {
+              label: "New Leads",
+              data: monthlyLeads,
+              backgroundColor: "#3B82F6",
+              borderRadius: 6,
+            },
+          ],
+        },
+
+        // Monthly Followups Line Chart
+        monthlyFollowups: {
+          labels: monthLabels,
+          datasets: [
+            {
+              label: "Follow-ups",
+              data: monthlyFollowups,
+              borderColor: "#8B5CF6",
+              backgroundColor: "rgba(139,92,246,0.15)",
+              fill: true,
+              tension: 0.4,
+            },
+          ],
+        },
+      },
+
+      recentLeads,
+
     });
 
-  } catch (error) {
-    console.error("Admin Logout Error:", error);
+  } catch (error: any) {
+    console.error("Subuser Dashboard Error:", error);
 
     return res.status(500).json({
       success: false,
       message: "Internal server error",
+      error: error.message,
     });
   }
 };
+
+
+
+
+
 
 
 export const verifysubIUser = async (
@@ -274,3 +537,28 @@ try {
 }
 
 }
+
+
+export const SubuserLogout = async (req: Request, res: Response) => {
+  try {
+    res.clearCookie("subuser_token", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Logout successful",
+    });
+
+  } catch (error) {
+    console.error("Admin Logout Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+};

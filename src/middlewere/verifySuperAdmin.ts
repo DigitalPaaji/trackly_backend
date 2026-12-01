@@ -5,7 +5,7 @@ import SuperAdmin from "../modules/SuperAdmin/superAdmin.Model";
 
 
 interface SuperAdminTokenPayload extends JwtPayload {
-  sub: string;
+  id: string;
   role: "SUPER_ADMIN";
 }
 
@@ -41,7 +41,7 @@ export const verifySuperAdminMid = async (
     ) as SuperAdminTokenPayload;
 
     // 4. Verify role
-    if (decoded.role !== "SUPER_ADMIN" || !decoded.sub) {
+    if (decoded.role !== "SUPER_ADMIN" || !decoded.id) {
       res.status(403).json({
         success: false,
         message: "Access denied. Super Admin only.",
@@ -50,7 +50,7 @@ export const verifySuperAdminMid = async (
     }
 
     // 5. Find Super Admin
-    const admin = await SuperAdmin.findById(decoded.sub);
+    const admin = await SuperAdmin.findById(decoded.id);
 
     if (!admin) {
       res.status(401).json({

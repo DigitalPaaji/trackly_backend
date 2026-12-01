@@ -18,6 +18,7 @@ export const verifySubUserMid = async (
   try {
     // 1. Get token from cookie
     const token = req.cookies?.subuser_token;
+       
 
     if (!token) {
       res.status(401).json({
@@ -95,3 +96,6 @@ export const verifySubUserMid = async (
     });
   }
 };
+
+
+
