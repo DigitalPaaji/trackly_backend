@@ -5,9 +5,32 @@ import cors from "cors"
 import SuperAdminAuthRoute from "./module/SuperAdmin/superAdmin.Routes"
 import trackleySuperAdminAuthRoute from "./module/SuperAdmin/trackley.Routes"
 import UserAuthRoute from "./module/user/user.routes"
+import leadUserRoute from "./module/Leads/lead.user.Routes"
+import followupUserRoute from "./module/followups/followup.User.Routes"
+
+
+
 import LeadSetupForUserRoutes from "./module/LeadSetup/LeadSetupForUser.routes"
 import userPackagUserRoutes from "./module/userPackages/userPackage.User.Routes"
 import userPackageSuperAdminRoutes from "./module/userPackages/userPackage.SuperAdmin.Routes"
+import userSuperAdminRoutes from "./module/user/user.SuperAdmin.Routes"
+
+
+
+
+
+
+import userAdminRoutes from "./module/user/user.admin.Routes"
+import subUserAdminRoutes from "./module/subUser/subUser.Admin.Routes"
+import LeadSetUpAdminRoutes from "./module/LeadSetup/LeadSetUp.admin.Routes"
+
+
+
+
+
+
+
+
 // import LeadSetupRoute from "./modules/LeadSetup/LeadSetup.Routes"
 // import SubuserRoutes from "./modules/Subuser/Subuser.Routes"
 // import leadPackageRoutes from "./modules/leadpackages/leadPackage.Routes"
@@ -52,8 +75,17 @@ app.get("/ping",(req,res)=>{
 //// super admin 
 app.use("/api/v1/super-admin/auth",SuperAdminAuthRoute)
 app.use("/api/v1/super-admin/packages",userPackageSuperAdminRoutes)
+app.use("/api/v1/super-admin/users",userSuperAdminRoutes)
 
 
+
+
+
+////// admin /////////
+
+app.use("/api/v1/admin/auth",userAdminRoutes)
+app.use("/api/v1/admin/subuser",subUserAdminRoutes)
+app.use("/api/v1/admin/leadsetup",LeadSetUpAdminRoutes)
 
 
 
@@ -63,6 +95,8 @@ app.use("/api/v1/super-admin/packages",userPackageSuperAdminRoutes)
 app.use("/api/v1/user/auth",UserAuthRoute)
 app.use("/api/v1/user/leadsetup",LeadSetupForUserRoutes)
 app.use("/api/v1/user/package",userPackagUserRoutes)
+app.use("/api/v1/user/leads",leadUserRoute)
+app.use("/api/v1/user/followups",followupUserRoute)
 
 
 // app.use("/api/v1/admin/leadsetup",LeadSetupRoute)

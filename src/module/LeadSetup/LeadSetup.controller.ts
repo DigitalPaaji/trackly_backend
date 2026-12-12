@@ -3,6 +3,8 @@ import LeadSetup from "./LeadSetup.model";
 // import Admin from "../Admin/admin.model";
 // import { SubUser } from "../Subuser/Subuser.model";
 import mongoose from "mongoose";
+import User from "../user/user.model";
+import Sub_user from "../subUser/subuser.model";
 
 
 const ALLOWED_TYPES = [
@@ -71,63 +73,66 @@ const ALLOWED_TYPES = [
 
 
 
-// export const CreateFields = async(req: Request, res: Response)=>{
-//   try {
-//      const adminId = res.locals.admin?._id;
+export const CreateFieldsAdmin = async(req: Request, res: Response)=>{
+  try {
+     const userId = res.locals.user?._id;
 
-//     if (!adminId) {
-//       return res.status(401).json({
-//         success: false,
-//         message: "Unauthorized",
-//       });
-//     }
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
+    }
      
-//     const admin = await Admin.findById(adminId)
-//      if(!admin){
-//       return res.status(401).json({success:false,message:"Admin not Found" })
-//      }
+    const admin = await User.findById(userId)
+     if(!admin){
+      return res.status(401).json({success:false,message:"Admin not Found" })
+     }
  
+  const leadPageActiveCount = await LeadSetup.countDocuments({user:admin._id})
 
-//   if(admin.leadpageCount == admin.leadpageActive.length){
-//    return res.status(401).json({success:false ,message:"Upgrade your plane"})
-//   }
-//    const {title,preparedFields,assignto} = req.body;
 
-//   const show_in_table = preparedFields.filter((item : any)=>item.showInTable).map((item : any)=>item.label)
+
+  if(admin.formCount == (leadPageActiveCount-1)){
+   return res.status(401).json({success:false ,message:"Upgrade your plane"})
+  }
+   const {title,preparedFields,assignto} = req.body;
+
+  const show_in_table = preparedFields.filter((item : any)=>item.showInTable).map((item : any)=>item.label)
     
 
-//            const subuser = await SubUser.findOne({adminId:admin._id,_id:assignto})
-//      if(!subuser){
-//             return res.status(401).json({success:false,message:"Sub user not Found" })
+           const subuser = await Sub_user.findOne({admin:admin._id,_id:assignto})
+     if(!subuser){
+            return res.status(401).json({success:false,message:"Sub user not Found" })
 
-//      }
+     }
 
-//         const leadSetups = await LeadSetup.create({admin:admin._id,title,fields:preparedFields,assignto,showInTable:show_in_table})
-
-
-//         admin.leadpageActive.push(leadSetups._id);
-//         subuser.formpages.push(leadSetups._id)
-//         await admin.save();
-//         await subuser.save();
+        const leadSetups = await LeadSetup.create({user:admin._id,title,fields:preparedFields,showInTable:show_in_table})
 
 
+       
+        subuser.leadSetUpId.push(leadSetups._id)
+      
+        await subuser.save();
 
 
 
-//       return res.status(201).json({
-//       success: true,
-//       message: "SetUp created Updated"
-//     });
 
-//   } catch (error) {
-//      console.error("Get Lead Setup Error:", error);
 
-//     return res.status(500).json({
-//       success: false,
-//       message: "Internal server error",
-//     });
-//   }
-// }
+      return res.status(201).json({
+      success: true,
+      message: "SetUp created Updated"
+    });
+
+  } catch (error) {
+     console.error("Get Lead Setup Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+}
 
 
 

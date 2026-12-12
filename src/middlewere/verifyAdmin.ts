@@ -1,13 +1,13 @@
 
 import { Request, Response, NextFunction } from "express";
 import jwt, { JwtPayload } from "jsonwebtoken";
-import SuperAdmin from "../modulesold/SuperAdmin/superAdmin.Model";
-import Admin from "../modulesold/Admin/admin.model";
+import SuperAdmin from "../module/SuperAdmin/superAdmin.Model";
+import User from "../module/user/user.model";
 
 
-interface AdminTokenPayload extends JwtPayload {
+interface UserTokenPayload extends JwtPayload {
   id: string;
-  email: string;
+  role: "admin";
 }
 
 export const verifyAdminMid = async (
@@ -17,7 +17,7 @@ export const verifyAdminMid = async (
 ): Promise<void> => {
   try {
     // 1. Get token from cookie
-    const token = req.cookies?.admin_token;
+    const token = req.cookies?.user_auth;
 
     if (!token) {
       res.status(401).json({
@@ -34,36 +34,38 @@ export const verifyAdminMid = async (
       throw new Error("JWT_SECRET is not configured");
     }
 
-   
+    // 3. Verify token
     const decoded = jwt.verify(
       token,
       secret,
       { algorithms: ["HS256"] }
-    ) as AdminTokenPayload;
+    ) as UserTokenPayload;
 
 
-    if (!decoded.id || !decoded.email) {
+    
+    // 4. Verify role
+    if (decoded.role !== "admin" || !decoded.id) {
       res.status(403).json({
         success: false,
-        message: "Access denied. Admin only.",
+        message: "Access denied. User only.",
       });
       return;
     }
 
     // 5. Find Super Admin
-    const admin = await Admin.findById(decoded.id).populate("subuser","name email");
+    const user = await User.findById(decoded.id);
 
-    if (!admin) {
+    if (!user) {
       res.status(401).json({
         success: false,
-        message: " Admin account not found.",
+        message: "user account not found.",
       });
       return;
     }
 
-    // 6. Check account status
-    if (!admin.active) {
-      res.clearCookie("admin_token", {
+   
+    if (user.status !== "accept") {
+      res.clearCookie("user_auth", {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: "lax",
@@ -75,10 +77,10 @@ export const verifyAdminMid = async (
         message: "Your account has been deactivated.",
       });
       return;
-    } 
+    }
 
    
-    res.locals.admin = admin;
+    res.locals.user = user;
 
     next();
 
@@ -108,4 +110,5 @@ export const verifyAdminMid = async (
       message: "Internal server error",
     });
   }
+  
 };

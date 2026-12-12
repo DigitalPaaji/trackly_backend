@@ -71,6 +71,18 @@ export const LoginAll = async (req: Request, res: Response) => {
         loginPath = "user";
         break;
 
+        case "admin":
+        account = await User.findOne({
+          email: normalizedEmail,
+          role: "admin",
+        }).select("+password");
+
+        loginPath = "admin";
+        break;
+
+
+
+
       default:
         return res.status(401).json({
           success: false,

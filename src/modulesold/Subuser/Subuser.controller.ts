@@ -9,7 +9,7 @@ import Lead from "../Leads/Leads.model";
 import FollowUp from "../followups/followups.model";
 export const CreateSubuser = async(req:Request,res:Response)=>{
     try {
-        const admin = res.locals.admin;
+        const admin = res.locals.admin; 
         const {name,email,phone,password} = req.body;
 
         if (!name.trim() || !email.trim() ||  !password.trim()  ){

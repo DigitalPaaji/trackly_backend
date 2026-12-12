@@ -37,4 +37,4 @@ const UserPackageSchema = new Schema({
 
 const UserPackage = tracklyDB.models.UserPackage || tracklyDB.model("UserPackage",UserPackageSchema)
 export default UserPackage;
- 
+  

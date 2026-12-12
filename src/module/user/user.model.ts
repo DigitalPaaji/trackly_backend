@@ -64,11 +64,11 @@ const userSchema = new Schema({
      },
   
      access:[] ,
-    status:{
+      status:{
         type:String,
         enum:["accept","rejected"],
         default:"accept"
-    },
+         },
       reject_reson:{
      type:String,
        dafault:""
@@ -77,7 +77,7 @@ const userSchema = new Schema({
    type:Date,
    default:null
       },
-       
+        
       bizcategory:{
        type:String,
        required:true
@@ -85,7 +85,7 @@ const userSchema = new Schema({
       
      wallet:{
      type:Number,
-   default:0
+     default:0
      }
 
 

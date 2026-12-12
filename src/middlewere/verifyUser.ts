@@ -63,7 +63,7 @@ export const verifyUserMid = async (
       return;
     }
 
-    // 6. Check account status
+   
     if (user.status !== "accept") {
       res.clearCookie("user_auth", {
         httpOnly: true,
@@ -110,4 +110,5 @@ export const verifyUserMid = async (
       message: "Internal server error",
     });
   }
+  
 };

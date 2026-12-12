@@ -293,6 +293,8 @@ export const logoutSuperAdmin = async (
   req: Request,
   res: Response
 ): Promise<void> => {
+
+  
   res.clearCookie("super_admin_token", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

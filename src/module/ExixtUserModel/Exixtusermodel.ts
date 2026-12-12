@@ -14,7 +14,7 @@ phone:{
 },
 role:{
     type:String,
-    enum:["super_admin","user"],
+    enum:["super_admin","user","admin","sub_user"],
     required:true,
    
 }

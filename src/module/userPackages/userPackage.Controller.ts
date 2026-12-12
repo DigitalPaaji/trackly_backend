@@ -1,5 +1,6 @@
 import  type { Request, Response } from "express"
 import UserPackage from "./userPackages.model"
+import User from "../user/user.model"
 
 
 export const createUserPackage = async(req:Request,res:Response)=>{
@@ -106,6 +107,55 @@ export const getPackage = async (req:Request,res:Response)=>{
 
     } catch (error) {
         return res.status(500).json({success:false,message:error})
+    }
+}
+
+
+export const buyPackage = async(req:Request,res:Response)=>{
+    try {
+        const user = res.locals.user
+         const {packageId,months} = req.body
+
+
+    const getuser = await User.findById(user._id);
+
+    if(!getuser){
+        return res.status(401).json({success:false,message:"User not found"})
+    }
+
+
+    const getpackage = await  UserPackage.findOne({_id:packageId,superAdminId:getuser.sup_admin})
+
+    if(!getpackage){
+       return res.status(401).json({success:false,message:"Package not found"})
+    }
+
+
+    const totalprice = Number(months) * getpackage.price
+
+    if(totalprice > getuser.wallet){
+        return res.status(401).json({success:false,message:"Insufficient balance"})
+    }
+  
+      
+
+const validDate = new Date(getuser.validity);
+     validDate.setMonth(validDate.getMonth() + months);
+
+    getuser.fieldscount=getpackage.fields
+    getuser.selectPackage=getpackage._id
+    getuser.createbyModel= "UserPackage"
+    getuser.fieldscount=getpackage.fields
+    getuser.validity=validDate
+    getuser.wallet=  Number(getuser.wallet) - Number(totalprice)
+     
+    await getuser.save()
+
+    return res.status(200).json({success:true,message:"Package Update",user:getuser})
+
+
+    } catch (error) {
+        return res.status(500).json({success:true,message:error})
     }
 }
 
