@@ -1,12 +1,12 @@
 
 import { Request, Response, NextFunction } from "express";
 import jwt, { JwtPayload } from "jsonwebtoken";
-import SuperAdmin from "../modules/SuperAdmin/superAdmin.Model";
+import SuperAdmin from "../module/SuperAdmin/superAdmin.Model";
 
 
 interface SuperAdminTokenPayload extends JwtPayload {
   id: string;
-  role: "SUPER_ADMIN";
+  role: "super_admin";
 }
 
 export const verifySuperAdminMid = async (
@@ -16,7 +16,7 @@ export const verifySuperAdminMid = async (
 ): Promise<void> => {
   try {
     // 1. Get token from cookie
-    const token = req.cookies?.super_admin_token;
+    const token = req.cookies?.user_auth;
 
     if (!token) {
       res.status(401).json({
@@ -40,8 +40,10 @@ export const verifySuperAdminMid = async (
       { algorithms: ["HS256"] }
     ) as SuperAdminTokenPayload;
 
+
+    
     // 4. Verify role
-    if (decoded.role !== "SUPER_ADMIN" || !decoded.id) {
+    if (decoded.role !== "super_admin" || !decoded.id) {
       res.status(403).json({
         success: false,
         message: "Access denied. Super Admin only.",
@@ -62,7 +64,7 @@ export const verifySuperAdminMid = async (
 
     // 6. Check account status
     if (!admin.active) {
-      res.clearCookie("super_admin_token", {
+      res.clearCookie("user_auth", {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: "lax",

@@ -1,8 +1,8 @@
 
 import { Request, Response, NextFunction } from "express";
 import jwt, { JwtPayload } from "jsonwebtoken";
-import SuperAdmin from "../modules/SuperAdmin/superAdmin.Model";
-import Admin from "../modules/Admin/admin.model";
+import SuperAdmin from "../modulesold/SuperAdmin/superAdmin.Model";
+import Admin from "../modulesold/Admin/admin.model";
 
 
 interface AdminTokenPayload extends JwtPayload {
@@ -51,7 +51,7 @@ export const verifyAdminMid = async (
     }
 
     // 5. Find Super Admin
-    const admin = await Admin.findById(decoded.id);
+    const admin = await Admin.findById(decoded.id).populate("subuser","name email");
 
     if (!admin) {
       res.status(401).json({
@@ -75,7 +75,7 @@ export const verifyAdminMid = async (
         message: "Your account has been deactivated.",
       });
       return;
-    }
+    } 
 
    
     res.locals.admin = admin;

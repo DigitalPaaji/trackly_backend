@@ -123,28 +123,17 @@ const SubuserWelcomeTemplate = ({
   email,
   phone,
   password,
-  permissions,
+
 }: {
   name: string;
   email: string;
   phone?: string;
   password: string;
-  permissions: string | string[];
-}) => {
-  const permissionList: string[] =
-    typeof permissions === "string"
-      ? JSON.parse(permissions)
-      : permissions;
 
-  const permissionHtml = permissionList
-    .map(
-      (permission) => `
-        <li style="padding:8px 0;color:#444;font-size:14px;">
-          ✓ ${escapeHtml(permission)}
-        </li>
-      `
-    )
-    .join("");
+}) => {
+ 
+
+ 
 
   return `
   <!DOCTYPE html>
@@ -201,13 +190,7 @@ const SubuserWelcomeTemplate = ({
 
           <hr style="border:0;border-top:1px solid #e5e7eb;margin:20px 0;">
 
-          <h3 style="font-size:15px;color:#333;">
-            Your Assigned Permissions
-          </h3>
-
-          <ul style="padding-left:10px;list-style:none;">
-            ${permissionHtml}
-          </ul>
+     
 
         </div>
 
@@ -278,7 +261,7 @@ const emailWorker = new Worker(
             email,
             phone,
             password,
-            permissions,
+        
           }),
         });
 

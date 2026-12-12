@@ -2,7 +2,7 @@
 import { Request, Response, NextFunction } from "express";
 import jwt, { JwtPayload } from "jsonwebtoken";
 
-import { SubUser } from "../modules/Subuser/Subuser.model";
+import { SubUser } from "../modulesold/Subuser/Subuser.model";
 
 
 interface AdminTokenPayload extends JwtPayload {

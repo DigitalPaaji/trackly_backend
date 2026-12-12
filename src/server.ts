@@ -1,29 +1,43 @@
 import express from "express";
 import dotenv from "dotenv";
-import mongoose from "mongoose";
+
 import cors from "cors"
-import SuperAdminAuthRoute from "./modules/SuperAdmin/superAdmin.Routes"
-import AdminAuthRoute from "./modules/Admin/Admin.Routes"
-import LeadSetupRoute from "./modules/LeadSetup/LeadSetup.Routes"
-import SubuserRoutes from "./modules/Subuser/Subuser.Routes"
-import leadPackageRoutes from "./modules/leadpackages/leadPackage.Routes"
-import buyPackageRoutes from "./modules/buysub/buyPackage.Routes"
-import leadRoutes from "./modules/Leads/lead.Routes"
-import followupRoutes from "./modules/followups/followup.routes"
-import allRoutes from "./modules/all/all.routes"
+import SuperAdminAuthRoute from "./module/SuperAdmin/superAdmin.Routes"
+import trackleySuperAdminAuthRoute from "./module/SuperAdmin/trackley.Routes"
+import UserAuthRoute from "./module/user/user.routes"
+import LeadSetupForUserRoutes from "./module/LeadSetup/LeadSetupForUser.routes"
+import userPackagUserRoutes from "./module/userPackages/userPackage.User.Routes"
+import userPackageSuperAdminRoutes from "./module/userPackages/userPackage.SuperAdmin.Routes"
+// import LeadSetupRoute from "./modules/LeadSetup/LeadSetup.Routes"
+// import SubuserRoutes from "./modules/Subuser/Subuser.Routes"
+// import leadPackageRoutes from "./modules/leadpackages/leadPackage.Routes"
+// import buyPackageRoutes from "./modules/buysub/buyPackage.Routes"
+// import leadRoutes from "./modules/Leads/lead.Routes"
+// import followupRoutes from "./modules/followups/followup.routes"
+// import allRoutes from "./modules/all/all.routes"
+import TrackleyRoutes from "./module/Trackley/trackley.routes"
+import userTrackeyRoutes from "./module/user/user.Trackley.routes"
+import ExixtUserRoutes from "./module/ExixtUserModel/exixtUser.Routes"
 
 
 
 
 import cookieParser from "cookie-parser";
+import { connectDatabases } from "./config/database";
 
 dotenv.config()  
 const app = express();
 app.use(cookieParser())
-app.use(cors({
-    origin: process.env.FRONTEND_URL,
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL
+      ?.split(",")
+      .map((url) => url.trim()),
     credentials: true,
-  }))  
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
 app.use(express.json())
 
 app.get("/ping",(req,res)=>{
@@ -33,26 +47,51 @@ app.get("/ping",(req,res)=>{
 
 
 
-app.use("/api/v1/all",allRoutes)
+// app.use("/api/v1/all",allRoutes)
+
+//// super admin 
 app.use("/api/v1/super-admin/auth",SuperAdminAuthRoute)
+app.use("/api/v1/super-admin/packages",userPackageSuperAdminRoutes)
 
 
 
-app.use("/api/v1/admin/auth",AdminAuthRoute)
 
 
-app.use("/api/v1/admin/leadsetup",LeadSetupRoute)
+
+///////////users
+
+app.use("/api/v1/user/auth",UserAuthRoute)
+app.use("/api/v1/user/leadsetup",LeadSetupForUserRoutes)
+app.use("/api/v1/user/package",userPackagUserRoutes)
 
 
-app.use("/api/v1/leadpackage",leadPackageRoutes)
-
-app.use("/api/v1/buy",buyPackageRoutes)
-
-app.use("/api/v1/leads",leadRoutes)
-app.use("/api/v1/followups",followupRoutes)
+// app.use("/api/v1/admin/leadsetup",LeadSetupRoute)
 
 
-app.use("/api/v1/subuser/auth",SubuserRoutes)
+// app.use("/api/v1/leadpackage",leadPackageRoutes)
+
+// app.use("/api/v1/buy",buyPackageRoutes)
+
+// app.use("/api/v1/leads",leadRoutes)
+// app.use("/api/v1/followups",followupRoutes)
+
+
+// app.use("/api/v1/subuser/auth",SubuserRoutes)
+
+///alllll
+app.use("/api/v1/all",ExixtUserRoutes)
+
+
+
+
+
+
+////// trackely
+
+app.use("/api/v1/trackley/superadmin",trackleySuperAdminAuthRoute)
+
+app.use("/api/v1/trackley/auth",TrackleyRoutes)
+app.use("/api/v1/trackley/users",userTrackeyRoutes)
 
 
 
@@ -60,9 +99,26 @@ app.use("/api/v1/subuser/auth",SubuserRoutes)
 const PORT :number = Number(process.env.PORT) 
 
 
-mongoose.connect(process.env.DB_URL!).then(()=>{
+const startServer = async (): Promise<void> => {
+  try {
+    await connectDatabases();
 
-    app.listen(PORT,()=>{
+     app.listen(PORT,()=>{
         console.log(`http://localhost:${PORT}`)
     });
-})
+
+   
+  } catch (error) {
+    console.error("Server startup failed:", error);
+    process.exit(1);
+  }
+};
+
+
+startServer()
+// mongoose.connect(process.env.DB_URL!).then(()=>{
+
+//     app.listen(PORT,()=>{
+//         console.log(`http://localhost:${PORT}`)
+//     });
+// })
