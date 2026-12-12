@@ -256,3 +256,28 @@ export const getmySetup= async(req:Request,res:Response)=>{
         }
 }
 
+
+
+export const upDateUserLeadSetUp = async(req:Request,res:Response)=>{
+try {
+const user = res.locals.user;
+const lead_setUp = await LeadSetup.findOne({user:user._id})
+if(!lead_setUp){
+return res.status(200).json({success:false,message:"user not found"})
+}
+
+  const {title,preparedFields} = req.body;
+  const show_in_table = preparedFields.filter((item : any)=>item.showInTable).map((item : any)=>item.label)
+lead_setUp.title =title;
+lead_setUp.fields =preparedFields;
+lead_setUp.showInTable =show_in_table;
+
+ await lead_setUp.save()
+
+return res.status(200).json({success:true,message:"Form setup Updated"})
+        
+} catch (error) {
+   return res.status(500).json({success:false,message:error})     
+}
+}
+
