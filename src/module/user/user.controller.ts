@@ -254,7 +254,7 @@ export const verifyOtpFormAdmin = async (
       });
     }
 
-     let superadmin = await SuperAdmin.findOne({default:true})       
+     let superadmin = await SuperAdmin.findOne({defaule:true})       
     
       if(adminId){
         const otheradmin = await SuperAdmin.findOne({_id:adminId}) 
@@ -270,7 +270,6 @@ export const verifyOtpFormAdmin = async (
 
 const validDate = new Date();
      validDate.setMonth(validDate.getMonth() + 2);
-
 
 
 
