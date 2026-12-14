@@ -90,3 +90,19 @@ if(!deletExixt){
  return res.status(500).json({success:false,message:error})
 }
 }
+
+
+
+export const getSubUser = async(req:Request,res:Response)=>{
+  try {
+const subuser = res.locals.subuser;
+
+
+return res.status(200).json({success:true,subuser})
+
+
+    
+  } catch (error) {
+    return res.status(500).json({success:false,message:error})
+  }
+}

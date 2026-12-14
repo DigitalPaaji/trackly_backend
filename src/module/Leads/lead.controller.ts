@@ -84,6 +84,8 @@ export const CreateControllerUser = async(req:Request,res:Response)=>{
     return res.status(500).json({success:false,message:error})
 }
 }
+
+
 export const getAllLeadUser = async(req:Request,res:Response) =>{
 try {
 
@@ -273,113 +275,286 @@ export const UpdateLeadUser = async (req:Request,res:Response)=>{
 }
 
 
-
-// export const getAll = async(req:Request,res:Response) =>{
-// try {
-//   const LeadId = req.params.id
-//     const auth = res.locals.auth;
-//      // Pagination
-//     const page = Math.max(Number(req.query.page) || 1, 1);
-//     const limit = Math.min(
-//       Math.max(Number(req.query.limit) || 25, 1),
-//       100
-//     );
-//     const skip = (page - 1) * limit;
-//     const status = String(req.query.status || "").trim();
-//     let adminID = auth.data._id 
+export const CreateControllerAdmin = async(req:Request,res:Response)=>{
+  try {
+     const user = res.locals.user
+     const LeadId = req.params.id
+    const {fields,uniqueFields } = req.body;   
+  
+           
+        let createData: any = {};
+        
+        let createby: string =user._id;
+        let createbyModel ="User";
 
 
-//  if (auth.role === "subuser") {
-//   if (!auth.data.permissions.includes("View Lead")) {
-//         return res.status(401).json({
-//           success: false,
-//           message: "Access Denied ⚠",
-//         }); 
-      
-//       }
+
+
+     const leadSetup = await LeadSetup.findOne({_id:LeadId,user:user._id})
+     if(!leadSetup){
+      return res.status(401).json({success:false,message:"Lead Setup Id Not Found"})
+     }
+
+
+  if (Array.isArray(uniqueFields) && uniqueFields.length > 0) {
+
+      const duplicateConditions = uniqueFields
+        .filter((key: string) => {
+          return (
+            fields[key] !== undefined &&
+            fields[key] !== null &&
+            String(fields[key]).trim() !== ""
+          );
+        })
+        .map((key: string) => ({
+          [`fields.${key}`]: String(fields[key]).trim(),
+        }));
+
+      if (duplicateConditions.length > 0) {
+
+        const existingLead = await Lead.findOne({
+         leadSetupId:leadSetup._id,
+          $or: duplicateConditions,
+        });
+
+
+        
+        if (existingLead) {
+          return res.status(409).json({
+            success: false,
+            message: "Lead already exists with a unique field",
+          });
+        }
+      }
+    }
+
+
+    createData = {
+      admin_id: null,
+      createby,
+      createbyModel,
+      fields,
+      User_Id:createby,
+      leadSetupId:leadSetup._id
+    };
+
+    const lead = await Lead.create(createData);
    
-//          adminID = auth.data.adminId 
+     leadSetup.leadCount++
+     await leadSetup.save()
 
-//  }
 
-
-//  const leadTable = await LeadSetup.findOne({
-//       admin: adminID,_id:LeadId
-//     }).lean();
-//    if(!leadTable){
-//       return res.status(404).json({
-//         success: false,
-//         message: "Lead setup not found",
-//       });
-//    }
+    return res.status(201).json({
+      success: true,
+      message: "Lead created successfully",
+    });
 
 
 
 
-//  const filter: any = {
-//       admin_id: adminID,
-//       leadSetupId:leadTable._id
-//     };
+} catch (error) {
+  console.log(error)
+    return res.status(500).json({success:false,message:error})
+}
+}
 
-//     if(status){
-//    filter.status=status
-//     }
-// const [allLeads, totalLeads] = await Promise.all([
-//   Lead.find(filter)
-//     .select("_id    fields  nextFollowup status  updatedAt")
-//     .sort({ createdAt: -1 })
-//     .skip(skip)
-//     .limit(limit)
-//     .lean(),
 
-//   Lead.countDocuments(filter),
-// ]);
 
-// // Only show fields configured in showInTable
-// const visibleFields = leadTable.showInTable || [];
 
-// const formattedLeads = allLeads.map((lead: any) => {
-//   const fields: Record<string, string> = {};
-
-//   visibleFields.forEach((item: string) => {
-//     fields[item] = lead.fields?.get
-//       ? lead.fields.get(item) || ""
-//       : lead.fields?.[item] || "";
-//   });
-
-//   return {
-//     ...lead,
-//     fields,
-//   };
-// });
-
-//  return res.status(200).json({
-//       success: true,
-//       message: "Leads fetched successfully",
-//       data: formattedLeads,
-//       pagination: {
-//         total: totalLeads,
-//         page,
-//         limit,
-//         totalPages: Math.ceil(totalLeads / limit),
-//         hasNextPage: page * limit < totalLeads,
-//         hasPrevPage: page > 1,
-//       },
-//     });
+export const getAllAdmin = async(req:Request,res:Response) =>{
+try {
+  const LeadId = req.params.id
+    const user = res.locals.user;
+     // Pagination
+    const page = Math.max(Number(req.query.page) || 1, 1);
+    const limit = Math.min(
+      Math.max(Number(req.query.limit) || 25, 1),
+      100
+    );
+    const skip = (page - 1) * limit;
+    const status = String(req.query.status || "").trim();
 
 
 
 
 
-// } catch (error : any) {
-//        return res.status(500).json({
-//       success: false,
-//       message: "Internal server error",
-//       error: error.message,
-//     });
-// }
+ const leadTable = await LeadSetup.findOne({ _id:LeadId,
+      user: user._id
+    }).lean();
 
-// }
+  
+   if(!leadTable){
+      return res.status(404).json({
+        success: false,
+        message: "Lead setup not found",
+      });
+   }
+
+
+
+
+ const filter: any = {
+
+      leadSetupId:leadTable._id
+    };
+
+    if(status){
+   filter.status=status
+    }
+const [allLeads, totalLeads] = await Promise.all([
+     Lead.find(filter)
+    .select("_id    fields  nextFollowup status  updatedAt")
+    .sort({ createdAt: -1 })
+    .skip(skip)
+    .limit(limit)
+    .lean(),
+
+  Lead.countDocuments(filter),
+]);
+
+// Only show fields configured in showInTable
+const visibleFields = leadTable.showInTable || [];
+
+const formattedLeads = allLeads.map((lead: any) => {
+  const fields: Record<string, string> = {};
+
+  visibleFields.forEach((item: string) => {
+    fields[item] = lead.fields?.get
+      ? lead.fields.get(item) || ""
+      : lead.fields?.[item] || "";
+  });
+
+  return {
+    ...lead,
+    fields,
+  };
+});
+
+ return res.status(200).json({
+      success: true,
+      message: "Leads fetched successfully",
+      data: formattedLeads,
+      pagination: {
+        total: totalLeads,
+        page,
+        limit,
+        totalPages: Math.ceil(totalLeads / limit),
+        hasNextPage: page * limit < totalLeads,
+        hasPrevPage: page > 1,
+      },
+    });
+
+
+
+
+
+} catch (error : any) {
+       return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+      error: error.message,
+    });
+}
+
+}
+
+
+
+export const getSingleLeadAdmin = async(req:Request,res:Response)=>{
+  try {
+     const apitype= req.query.apitype || "view"
+     const LeadId = req.params.id;
+     const user = res.locals.user;      
+      
+
+
+      
+      let lead ;
+      let setUp ;
+      if(apitype=="view"){
+         lead = await Lead.findById(LeadId).populate("createby","name").lean()
+      } 
+      else{
+      
+        lead = await Lead.findById(LeadId).populate("createby","name").lean()
+         setUp = await LeadSetup.findOne({_id:lead.leadSetupId,user:user._id})
+      }
+        
+       return res.status(200).json({success:true,lead:lead,setUp:setUp})
+
+  } catch (error) {
+    return res.status(500).json({success:false,message:error})
+  }
+}
+
+
+export const UpdateLeadAdmin = async (req:Request,res:Response)=>{
+  try {
+
+      const leadId = req.params.id;
+      const {fields,uniqueFields ,status}   = req.body;   
+      const user = res.locals.user; 
+ 
+      
+    
+
+
+      const mylead = await Lead.findOne({_id:leadId,createby:user._id})
+    
+
+      if(!mylead){
+       return res.status(401).json({
+        success: false,
+        message: "Lead not found",
+          });}
+
+       if (Array.isArray(uniqueFields) && uniqueFields.length > 0) {
+         const duplicateConditions = uniqueFields
+        .filter((key: string) => {
+          return (
+            fields[key] !== undefined &&
+            fields[key] !== null &&
+            String(fields[key]).trim() !== ""
+          );
+        })
+        .map((key: string) => ({
+          [`fields.${key}`]: String(fields[key]).trim(),
+        }));
+
+      if (duplicateConditions.length > 0) {
+
+        const existingLead = await Lead.findOne({
+          createby:user._id,
+          _id: { $ne: mylead._id },
+          $or: duplicateConditions,
+        });
+
+        if (existingLead) {
+          return res.status(409).json({
+            success: false,
+            message: "Lead already exists with a unique field",
+          });
+        }
+      }
+    }
+
+   mylead.fields=fields
+   mylead.status=status
+
+     await mylead.save()
+
+    return res.status(201).json({
+      success: true,
+      lead:mylead,
+      message: "Lead created successfully",
+    });
+
+
+  } catch (error) {
+  return res.status(500).json({success:false,message:error})
+  }
+}
+
 // export const getLeadSetupbyLead = async(req:Request,res:Response)=>{
 //   try {
 //         const auth = res.locals.auth;

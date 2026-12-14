@@ -4,6 +4,7 @@ import SuperAdmin from "../SuperAdmin/superAdmin.Model";
 import bcrypt from "bcryptjs"
 import jwt from "jsonwebtoken"
 import User from "../user/user.model";
+import Sub_user from "../subUser/subuser.model";
 
 
 const generateToken = (adminId: string,role:string,email:string) => {
@@ -80,7 +81,13 @@ export const LoginAll = async (req: Request, res: Response) => {
         loginPath = "admin";
         break;
 
+       case "sub_user":
+        account = await Sub_user.findOne({
+          email: normalizedEmail,
+        }).select("+password");
 
+        loginPath = "sub_user";
+        break;
 
 
       default:

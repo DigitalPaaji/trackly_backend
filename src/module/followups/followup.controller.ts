@@ -185,6 +185,179 @@ export const getUpComingFollowupsUser= async(req:Request,res:Response)=>{
 
 
 
+export const AddFollowAdmin= async(req: Request, res: Response)=>{
+    try {
+        const {note,nextFollowupsData,leadId}= req.body;
+         const user = res.locals.user;
+      
+        const createby=user._id;
+        const createbyModel="User";
+
+
+     const myLead = await Lead.findOne({_id:leadId,createby:user._id})
+    if(!myLead){
+      return res.status(401).json({success:false,message:"Lead not found"})
+    }
+    const followup = await  FollowUp.create({admin_id:null,User_Id:createby,createby,createbyModel,lead_id:leadId,note:note})
+    
+    myLead.lastFollowup = followup?._id;
+    if(nextFollowupsData){
+
+        myLead.nextFollowup = nextFollowupsData;
+    }
+    else{
+      myLead.nextFollowup=null   
+    }
+    await myLead.save()
+  
+  return res.status(201).json({success:true,message:"Follow up Add",followup })  
+
+    } catch (error) {
+         return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+    }
+}
+
+
+
+export const getFollowupsAdmin= async(req: Request, res: Response)=>{
+try {
+    const leadID = req.params.id
+    const user = res.locals.user;
+
+ 
+  const followups = await FollowUp.find({User_Id:user._id,lead_id:leadID}).populate("createby","name")
+
+   return res.status(200).json({success:true,followups})
+
+
+} catch (error) {
+         return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    }); 
+}
+
+}
+
+
+
+export const deleteFollowupAdmin = async(req:Request,res:Response)=>{
+    try {
+        const followupId = req.params.id
+          const user = res.locals.user;
+       await FollowUp.findOneAndDelete({_id:followupId,User_Id:user._id});
+       return res.status(200).json({success:true,message:"deleted"})
+
+
+    } catch (error) {
+        return res.status(500).json({success:false,message:error})  
+    }
+}
+
+export const getUpComingFollowupsAdmin= async(req:Request,res:Response)=>{
+  try {
+     const user = res.locals.user;
+  
+
+    const type = String(req.query.type || "today");
+      const now = new Date();
+
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+
+    const end = new Date(start);
+     if (type === "today") {
+      end.setDate(end.getDate() + 1);
+    } 
+    else if (type === "tomorrow") {
+      start.setDate(start.getDate() + 1);
+      end.setDate(end.getDate() + 1);
+    } 
+    else if (type === "this_week") {
+      const day = start.getDay();
+
+      // Monday as first day of week
+      const diff = day === 0 ? -6 : 1 - day;
+
+      start.setDate(start.getDate() + diff);
+      end.setTime(start.getTime());
+      end.setDate(end.getDate() + 7);
+    } 
+    else {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid type. Use today, tomorrow or this_week",
+      });
+    }
+     const leadTable = await LeadSetup.findOne({
+          user: user._id,
+        }).lean();
+
+       if(!leadTable){
+          return res.status(404).json({
+            success: false,
+            message: "Lead setup not found",
+          });
+       }
+        const filter: any = {
+       User_Id:user._id,
+      nextFollowup: {
+        $gte: start,
+        $lt: end,
+      },
+    };
+        const status = String(req.query.status || "").trim();
+
+     if (status) {
+      filter.status = status;
+    }
+
+      const allLeads = await Lead.find(filter)
+      .select("_id fields nextFollowup status updatedAt lastFollowup").populate("lastFollowup","note createdAt")
+      .sort({ nextFollowup: 1 })
+      .lean();
+
+    // Format visible fields
+    const visibleFields = leadTable.showInTable || [];
+
+    const formattedLeads = allLeads.map((lead: any) => {
+      const fields: Record<string, string> = {};
+
+      visibleFields.forEach((item: string) => {
+        fields[item] = lead.fields?.get
+          ? lead.fields.get(item) || ""
+          : lead.fields?.[item] || "";
+      });
+
+      return {
+        ...lead,
+        fields,
+      };
+    });
+
+    
+
+   return res.status(200).json({
+      success: true,
+      message: "Follow-ups fetched successfully",
+      type,
+      dateRange: {
+        start,
+        end,
+      },
+      total: formattedLeads.length,
+      data: formattedLeads,
+    });
+
+
+  } catch (error) {
+            return res.status(500).json({success:false,message:error})  
+
+  }
+}
 
 
 

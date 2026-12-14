@@ -8,6 +8,7 @@ export interface IFollowUp {
   createby: mongoose.Types.ObjectId;
   createbyModel: "User";
   lead_id: Types.ObjectId;
+  User_Id:Types.ObjectId | null;
   note: string;
   createdAt?: Date;
   updatedAt?: Date;
@@ -16,6 +17,11 @@ const followUpSchema = new Schema<IFollowUp>({
      admin_id:{
         type:mongoose.Types.ObjectId,
         ref:"Admin",
+        default:null
+    },
+    User_Id:{
+         type:mongoose.Types.ObjectId,
+         ref:"User",
         default:null
     },
      createby:{

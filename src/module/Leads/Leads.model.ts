@@ -21,10 +21,15 @@ const LeadSchema = new Schema({
       enum: ["User"],
       },
      fields: {
-  type: Map,
-  of: String,
-  default: {},
+     type: Map,
+    of: String,
+     default: {},
      },
+      User_Id:{
+              type:mongoose.Types.ObjectId,
+              ref:"User",
+             default:null
+         },
      leadSetupId:{
       type:mongoose.Schema.Types.ObjectId,
        ref:"LeadSetup",

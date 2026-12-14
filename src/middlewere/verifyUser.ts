@@ -64,7 +64,7 @@ export const verifyUserMid = async (
     }
 
    
-    if (user.status !== "accept") {
+    if (user.status !== "accept" || user.role !== "user" ) {
       res.clearCookie("user_auth", {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",

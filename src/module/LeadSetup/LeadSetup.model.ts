@@ -35,11 +35,13 @@ export interface ILeadField {
 
 export interface ILeadSetup extends Document {
   user: Types.ObjectId;
+  assign_sub_user: Types.ObjectId;
   fields: ILeadField[];
   title:string;
   showInTable:string[];
   leadCount:number;
   createdAt: Date;
+  createbyModel:"User" | "SubUser";
   updatedAt: Date;
 }
 
@@ -132,9 +134,17 @@ const leadSetupSchema = new Schema<ILeadSetup>(
     leadCount:{
     type:Number,
     default:0
-  }
+  },
+  assign_sub_user:{
+    type:mongoose.Types.ObjectId,
+      refPath:"createbyModel"
+  },
+   createbyModel:{
+       type: String,
+      required: true,
+      enum: ["User","SubUser"],
+      },
 
-  
   },
 
   { timestamps: true }

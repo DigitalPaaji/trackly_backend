@@ -97,20 +97,7 @@ export const SendOtpFormAdmin = async (req: Request,res: Response) => {
   }
 };
 
-const BUSINESS_CATEGORIES = [
-  "Retail & Shopping",
-  "Restaurant & Food",
-  "Healthcare & Medical",
-  "Education & Training",
-  "Real Estate",
-  "Travel & Tourism",
-  "Beauty & Wellness",
-  "Professional Services",
-  "Automobile & Automotive",
-  "Manufacturing & Industry",
-  "IT & Software",
-  "Other",
-] as const;
+
 
 const getLeadFields = (bizcategory: string): ILeadField[] => {
   const categoryFields: Record<string, string[]> = {
@@ -188,8 +175,7 @@ const getLeadFields = (bizcategory: string): ILeadField[] => {
     ],
   };
 
-  const selectedFields =
-    categoryFields[bizcategory] || categoryFields.Other;
+  const selectedFields =  categoryFields[`${bizcategory}`] || categoryFields.Other;
 
   return selectedFields.map((label, index) => ({
     label,
@@ -301,6 +287,9 @@ const fields = getLeadFields(bizcategory);
           fields,
           showInTable: show_in_table,
               title: "First Form",
+              assign_sub_user:user._id,
+              createbyModel:"User"
+ 
 });
 
 

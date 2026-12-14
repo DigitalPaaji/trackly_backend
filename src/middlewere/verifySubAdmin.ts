@@ -3,6 +3,7 @@ import { Request, Response, NextFunction } from "express";
 import jwt, { JwtPayload } from "jsonwebtoken";
 
 import { SubUser } from "../modulesold/Subuser/Subuser.model";
+import Sub_user from "../module/subUser/subuser.model";
 
 
 interface AdminTokenPayload extends JwtPayload {
@@ -17,7 +18,7 @@ export const verifySubUserMid = async (
 ): Promise<void> => {
   try {
     // 1. Get token from cookie
-    const token = req.cookies?.subuser_token;
+    const token = req.cookies?.user_auth;
        
 
     if (!token) {
@@ -52,7 +53,7 @@ export const verifySubUserMid = async (
     }
 
     // 5. Find Super Admin
-    const admin = await SubUser.findById(decoded.id);
+    const admin = await Sub_user.findById(decoded.id).populate("leadSetUpId","title");
 
     if (!admin) {
       res.status(401).json({

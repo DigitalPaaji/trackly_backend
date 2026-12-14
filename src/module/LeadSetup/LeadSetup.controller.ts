@@ -107,7 +107,7 @@ export const CreateFieldsAdmin = async(req: Request, res: Response)=>{
 
      }
 
-        const leadSetups = await LeadSetup.create({user:admin._id,title,fields:preparedFields,showInTable:show_in_table})
+        const leadSetups = await LeadSetup.create({user:admin._id,title,fields:preparedFields,showInTable:show_in_table,assign_sub_user:subuser._id,createbyModel:"SubUser"})
 
 
        
@@ -137,110 +137,205 @@ export const CreateFieldsAdmin = async(req: Request, res: Response)=>{
 
 
 
-// export const getAllLeadSetup = async (req: Request, res: Response) => {
-//   try {
-//     const adminId = res.locals.admin?._id;
-//       if (!adminId) {
-//       return res.status(401).json({
-//         success: false,
-//         message: "Unauthorized",
-//       });
-//         } 
+export const getAllLeadSetup = async (req: Request, res: Response) => {
+  try {
+    const userId = res.locals.user?._id;
+      if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized",
+      });
+        } 
 
-//    const AllForms = await LeadSetup.aggregate([
-//   {
-//     $match: {
-//       admin: new mongoose.Types.ObjectId(adminId)
-//     }
-//   },
-//   {
-//     $project: {
-//       assignto: 1,
-//       createdAt: 1,
-//       title: 1,
-//       leadCount: 1,
-//       fieldsLength: {
-//         $size: { $ifNull: ["$fields", []] }
-//       }
-//     }
-//   },
-//   {
-//     $lookup: {
-//       from: "subusers",
-//       localField: "assignto",
-//       foreignField: "_id",
-//       as: "assignto"
-//     }
-//   },
-//   {
-//     $unwind: {
-//       path: "$assignto",
-//       preserveNullAndEmptyArrays: true
-//     }
-//   },
-//   {
-//     $project: {
-//       assignto: "$assignto.name",
-//       createdAt: 1,
-//       title: 1,
-//       leadCount: 1,
-//       fieldsLength: 1
-//     }
-//   }
-// ]);
+const AllForms = await LeadSetup.aggregate([
+  {
+    $match: {
+      user: new mongoose.Types.ObjectId(userId),
+    },
+  },
+  {
+    $lookup: {
+      from: "subusers",
+      let: {
+        assignId: "$assign_sub_user",
+        model: "$createbyModel",
+      },
+      pipeline: [
+        {
+          $match: {
+            $expr: {
+              $and: [
+                { $eq: ["$_id", "$$assignId"] },
+                { $eq: ["$$model", "SubUser"] },
+              ],
+            },
+          },
+        },
+        {
+          $project: {
+            name: 1,
+            email: 1,
+          },
+        },
+      ],
+      as: "subUserData",
+    },
+  },
+  {
+    $lookup: {
+      from: "users",
+      let: {
+        assignId: "$assign_sub_user",
+        model: "$createbyModel",
+      },
+      pipeline: [
+        {
+          $match: {
+            $expr: {
+              $and: [
+                { $eq: ["$_id", "$$assignId"] },
+                { $eq: ["$$model", "User"] },
+              ],
+            },
+          },
+        },
+        {
+          $project: {
+            name: 1,
+            email: 1,
+          },
+        },
+      ],
+      as: "userData",
+    },
+  },
+  {
+    $addFields: {
+      assign_sub_user: {
+        $ifNull: [
+          { $arrayElemAt: ["$subUserData", 0] },
+          { $arrayElemAt: ["$userData", 0] },
+        ],
+      },
+    },
+  },
+  {
+    $project: {
+      createdAt: 1,
+      title: 1,
+      leadCount: 1,
+      fieldsLength: {
+        $size: { $ifNull: ["$fields", []] },
+      },
+      assign_sub_user: 1,
+    },
+  },
+]);
 
-//       return res.status(200).json({success:true,forms:AllForms})
+      return res.status(200).json({success:true,forms:AllForms})
 
-//   } catch (error) {
-//     return  res.status(500).json({success:false,message:error})
-//   }
-// }
+  } catch (error) {
+    return  res.status(500).json({success:false,message:error})
+  }
+}
 
 
-// export const editLeadSetup =async(req: Request, res: Response)=>{
-//   try {
-//      const LeadSetupId = req.params.fieldId;
+export const editLeadSetup =async(req: Request, res: Response)=>{
+  try {
+     const LeadSetupId = req.params.id;
+       const user = res.locals.user;
+    
+
+ const {title,preparedFields,assignto} = req.body;
+
+  const show_in_table = preparedFields.filter((item : any)=>item.showInTable).map((item : any)=>item.label)
+    
+   const leadset = await LeadSetup.findOne({_id:LeadSetupId,user:user._id});
+    
+   if(!leadset){
+    return res.status(401).json({success:false,message:"Lead setup not found"})
+   }
+    
+leadset.title =title;
+leadset.fields =preparedFields;
+leadset.showInTable =show_in_table;
+
+
+
+const oldSubUserId = leadset.assignto?.toString() || "";
+    const newSubUserId = assignto?.toString() || "";
+
+if(oldSubUserId !== newSubUserId){
+
+  if (oldSubUserId) {
+        await Sub_user.findByIdAndUpdate(oldSubUserId, {
+          $pull: {
+            leadSetUpId: leadset._id,
+          },
+        });
+      }
+
+if (newSubUserId) {
+        const subuser = await Sub_user.findOne({
+          _id: newSubUserId,
+          admin: user._id,
+        });
+
+  if (!subuser) {
+          return res.status(404).json({
+            success: false,
+            message: "Sub user not found",
+          });
+        }
+   await Sub_user.findByIdAndUpdate(newSubUserId, {
+          $addToSet: {
+            leadSetUpId: leadset._id,
+          },
+        });
+
+        leadset.assignto = subuser._id;
+      } else {
+        leadset.assignto = undefined;
+      }
+    }
+
+
+
+
+
+ await leadset.save()
+
+return res.status(200).json({success:true,message:"Form setup Updated"})
+
+
+  } catch (error) {
+    return res.status(500).json({success:true,message:error})
+
+  }
+}
+
+
+
+
+
+
+
+export const  getSubuserSetUp= async(req:Request,res:Response)=>{
+        try {
+       const LeadId = req.params.id
+       const leadSetup  = await LeadSetup.findById(LeadId)
+        
+       if(!leadSetup){
+        return res.status(200).json({success:false,message:"Lead not found"})
+       }
       
-//      const adminId = res.locals.admin?._id;
-//       if (!adminId) {
-//       return res.status(401).json({
-//         success: false,
-//         message: "Unauthorized",
-//       });
-//     } 
 
-//  const {title,preparedFields,assignto} = req.body;
+       return res.status(200).json({success:true,leadSetup})
 
-//   const show_in_table = preparedFields.filter((item : any)=>item.showInTable).map((item : any)=>item.label)
-    
-
-//            const subuser = await SubUser.findOne({adminId:adminId,_id:assignto})
-//      if(!subuser){
-//             return res.status(401).json({success:false,message:"Sub user not Found" })
-
-//      }
-//    const leadset = await LeadSetup.findOne({_id:LeadSetupId,admin:adminId});
-    
-//    if(!leadset){
-//     return res.status(401).json({success:false,message:"Lead setup not found"})
-//    }
-    
-// leadset.title =title;
-// leadset.fields =preparedFields;
-// leadset.showInTable =show_in_table;
-// leadset.assignto =assignto;
-
-//  await leadset.save()
-
-// return res.status(200).json({success:true,message:"Form setup Updated"})
-
-
-//   } catch (error) {
-//     return res.status(500).json({success:true,message:error})
-
-//   }
-// }
-
+        } catch (error) {
+             res.status(500).json({success:false,message:error})    
+        }
+}
 
 
 ///////////   get for user ////

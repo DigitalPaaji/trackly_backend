@@ -23,10 +23,14 @@ import userSuperAdminRoutes from "./module/user/user.SuperAdmin.Routes"
 import userAdminRoutes from "./module/user/user.admin.Routes"
 import subUserAdminRoutes from "./module/subUser/subUser.Admin.Routes"
 import LeadSetUpAdminRoutes from "./module/LeadSetup/LeadSetUp.admin.Routes"
+import leadAdminRoutes from "./module/Leads/lead.Admin.Routes"
+
+import followupAdmnRoutes from "./module/followups/followup.Admin.Routes"
 
 
 
-
+import subUserAuthRoutes from "./module/subUser/subUser.Routes"
+import leadSetUpSubUserRoutes from "./module/LeadSetup/leadSetUp.SubUser.Routes"
 
 
 
@@ -86,6 +90,8 @@ app.use("/api/v1/super-admin/users",userSuperAdminRoutes)
 app.use("/api/v1/admin/auth",userAdminRoutes)
 app.use("/api/v1/admin/subuser",subUserAdminRoutes)
 app.use("/api/v1/admin/leadsetup",LeadSetUpAdminRoutes)
+app.use("/api/v1/admin/leads",leadAdminRoutes)
+app.use("/api/v1/admin/followups",followupAdmnRoutes)
 
 
 
@@ -97,6 +103,15 @@ app.use("/api/v1/user/leadsetup",LeadSetupForUserRoutes)
 app.use("/api/v1/user/package",userPackagUserRoutes)
 app.use("/api/v1/user/leads",leadUserRoute)
 app.use("/api/v1/user/followups",followupUserRoute)
+
+
+
+
+
+///  / subUser /////
+
+app.use("/api/v1/sub_user/auth",subUserAuthRoutes)
+app.use("/api/v1/sub_user/leadsetup",leadSetUpSubUserRoutes)
 
 
 // app.use("/api/v1/admin/leadsetup",LeadSetupRoute)
