@@ -718,15 +718,18 @@ export const getAllUserForSuperAdmin = async ( req: Request,res: Response) => {
       Math.max(Number(req.query.limit) || 20, 1),
       100
     );
-
+   const roletype = req.query.role || "user"
     const skip = (page - 1) * limit;
     const search = String(req.query.search || "").trim();
 
     const filter: any = {
       sup_admin: super_Admin._id,
+      role:roletype
     };
 
-    // Search by name, email or phone
+  
+
+
     if (search) {
       const escapedSearch = search.replace(
         /[.*+?^${}()|[\]\\]/g,
@@ -776,6 +779,126 @@ export const getAllUserForSuperAdmin = async ( req: Request,res: Response) => {
       success: false,
       message: "Internal server error",
       error: error.message,
+    });
+  }
+};
+
+
+
+
+export const creatUserBySuperAdmin = async (
+  req: Request,
+  res: Response,
+
+) => {
+  try {
+     const adminId = res.locals.superAdmin._id;
+    const { name, phone, password,email,bizcategory } = req.body;
+    if (!name || !phone || !password || !email ||  !bizcategory) {
+      return res.status(400).json({
+        success: false,
+        message: "Name ,Email, password , Business Category and Otp are required.",
+      });
+    }
+
+    if (phone.length > 12 || name.length > 50 || password.length > 128) {
+      return res.status(400).json({
+        success: false,
+        message: "One or more fields exceed the allowed length.",
+      });
+    }
+
+    if (password.length < 5) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 8 characters long.",
+      });
+    }
+
+    const alreadyExists = await ExixtUser.findOne({email,phone });
+
+    if (alreadyExists) {
+      return res.status(409).json({
+        success: false,
+        message: "An account with this Phone Number already exists.",
+      });
+    }
+
+  
+
+   
+
+     let superadmin = await SuperAdmin.findById(adminId)       
+    
+   
+   
+
+
+
+    const hashPassword = await bcrypt.hash(password, 10);
+
+const validDate = new Date();
+     validDate.setMonth(validDate.getMonth() + 2);
+
+
+
+   const user =await User.create({
+      name,
+      email,
+      phone,
+      password: hashPassword,
+      validity: validDate,
+      bizcategory,
+      sup_admin:superadmin._id,
+    });
+    await ExixtUser.create({  email,
+      phone,role:"user"})
+
+   superadmin.usercreated.push(user._id)
+
+   await superadmin.save()
+
+
+const fields = getLeadFields(bizcategory);
+
+ const show_in_table = fields.filter((field) => field.showInTable).map((field) => field.label);
+
+   await LeadSetup.create({
+         user: user._id,
+          fields,
+          showInTable: show_in_table,
+              title: "First Form",
+              assign_sub_user:user._id,
+              createbyModel:"User"
+ 
+});
+
+
+
+    await emailQueue.add("admin-created",{name: user.name,
+    email: user.email,
+    phone: user.phone,
+    password: password,
+    validity: user.validity,
+  },
+  {
+    jobId: `admin-welcome-${user._id}`,
+  })
+
+
+
+
+
+    return res.status(201).json({
+      success: true,
+      message: "User Created",
+    });
+    
+  } catch (error) {
+    console.log(error)
+      return res.status(500).json({
+      success: false,
+      message: error,
     });
   }
 };

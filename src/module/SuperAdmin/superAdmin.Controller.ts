@@ -4,6 +4,9 @@ import jwt from "jsonwebtoken";
 import SuperAdmin from "./superAdmin.Model";
 import ExixtUser from "../ExixtUserModel/Exixtusermodel";
 import { tryCatch } from "bullmq";
+import User from "../user/user.model";
+import Lead from "../Leads/Leads.model";
+import FollowUp from "../followups/followups.model";
 
 
 
@@ -332,6 +335,343 @@ try {
 }
 
 
+export const getSuperAdminDash = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const superAdmin = res.locals.superAdmin;
+
+    if (!superAdmin?._id) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized Super Admin",
+      });
+    }
+
+    const superAdminId = superAdmin._id;
+
+  
+
+
+    const users = await User.find({
+      sup_admin: superAdminId,
+    })
+      .select(
+        "_id name email phone role status wallet validity bizcategory fieldscount formCount createdAt"
+      )
+      .sort({ createdAt: -1 })
+      .lean();
+
+    // Separate users according to role
+    const admins = users.filter(
+      (user: any) => user.role === "admin"
+    );
+
+    const subusers = users.filter(
+      (user: any) => user.role === "subuser"
+    );
+
+    const normalUsers = users.filter(
+      (user: any) => user.role === "user"
+    );
+
+    const userIds = users.map((user: any) => user._id);
+
+    // 2. Lead and Follow-up filters
+    // Includes leads created by connected users and leads
+    // linked to their admin/user accounts.
+    const leadFilter = {
+      $or: [
+        { createby: { $in: userIds } },
+        { User_Id: { $in: userIds } },
+      ],
+    };
+
+    const followupFilter : any = {
+      $or: [
+        { createby: { $in: userIds } },
+        { User_Id: { $in: userIds } },
+      ],
+    };
+
+    // 3. Date range: last 12 months
+    const now = new Date();
+
+    const twelveMonthsAgo = new Date(
+      now.getFullYear(),
+      now.getMonth() - 11,
+      1
+    );
+
+    // 4. Dashboard counts
+    const [
+      totalLeads,
+      totalFollowups,
+      leadsByStatus,
+      acceptedUsers,
+      rejectedUsers,
+      totalWallet,
+    ] = await Promise.all([
+      Lead.countDocuments(leadFilter),
+
+      FollowUp.countDocuments(followupFilter),
+
+      Lead.aggregate([
+        { $match: leadFilter },
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+          },
+        },
+      ]),
+
+      User.countDocuments({
+        sup_admin: superAdminId,
+        status: "accept",
+      }),
+
+      User.countDocuments({
+        sup_admin: superAdminId,
+        status: "rejected",
+      }),
+
+      User.aggregate([
+        { $match: { sup_admin: superAdminId } },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: { $ifNull: ["$wallet", 0] } },
+          },
+        },
+      ]),
+    ]);
+
+    // 5. Status chart
+    const statuses = [
+      "new",
+      "contacted",
+      "interested",
+      "converted",
+      "lost",
+    ];
+
+    const statusCounts = statuses.map((status) => {
+      const found = leadsByStatus.find(
+        (item: any) => item._id === status
+      );
+
+      return found?.count || 0;
+    });
+
+    // 6. Monthly leads
+    const monthlyLeadsData = await Lead.aggregate([
+      {
+        $match: {
+          ...leadFilter,
+          createdAt: {
+            $gte: twelveMonthsAgo,
+            $lte: now,
+          },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            year: { $year: "$createdAt" },
+            month: { $month: "$createdAt" },
+          },
+          total: { $sum: 1 },
+        },
+      },
+      {
+        $sort: {
+          "_id.year": 1,
+          "_id.month": 1,
+        },
+      },
+    ]);
+
+    // 7. Monthly followups
+    const monthlyFollowupsData = await FollowUp.aggregate([
+      {
+        $match: {
+          ...followupFilter,
+          createdAt: {
+            $gte: twelveMonthsAgo,
+            $lte: now,
+          },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            year: { $year: "$createdAt" },
+            month: { $month: "$createdAt" },
+          },
+          total: { $sum: 1 },
+        },
+      },
+      {
+        $sort: {
+          "_id.year": 1,
+          "_id.month": 1,
+        },
+      },
+    ]);
+
+    // 8. Prepare 12-month chart data
+    const monthlyLabels: string[] = [];
+    const monthlyLeads: number[] = [];
+    const monthlyFollowups: number[] = [];
+
+    for (let i = 0; i < 12; i++) {
+      const date = new Date(
+        now.getFullYear(),
+        now.getMonth() - 11 + i,
+        1
+      );
+
+      const year = date.getFullYear();
+      const month = date.getMonth() + 1;
+
+      monthlyLabels.push(
+        date.toLocaleString("en-US", {
+          month: "short",
+          year: "numeric",
+        })
+      );
+
+      const leadFound = monthlyLeadsData.find(
+        (item: any) =>
+          item._id.year === year &&
+          item._id.month === month
+      );
+
+      const followupFound = monthlyFollowupsData.find(
+        (item: any) =>
+          item._id.year === year &&
+          item._id.month === month
+      );
+
+      monthlyLeads.push(leadFound?.total || 0);
+      monthlyFollowups.push(followupFound?.total || 0);
+    }
+
+    // 9. Recent leads
+    const recentLeads = await Lead.find(leadFilter)
+      .select(
+        "_id fields status createby createbyModel User_Id createdAt nextFollowup"
+      )
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .lean();
+
+    // 10. Recent followups
+    const recentFollowups = await FollowUp.find(
+      followupFilter
+    )
+      .select(
+        "_id note lead_id createby createbyModel User_Id createdAt"
+      )
+      .populate("lead_id", "fields status")
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .lean();
+
+    // 11. Account statistics
+    const totalUsers = users.length;
+
+    const totalForms = users.reduce(
+      (sum: number, user: any) =>
+        sum + (user.formCount || 0),
+      0
+    );
+
+    const totalFieldLimits = users.reduce(
+      (sum: number, user: any) =>
+        sum + (user.fieldscount || 0),
+      0
+    );
+
+    const activeUsers = users.filter(
+      (user: any) =>
+        user.status === "accept" &&
+        (!user.validity || new Date(user.validity) >= now)
+    ).length;
+
+    return res.status(200).json({
+      success: true,
+      message: "Super Admin dashboard data fetched successfully",
+
+      superAdmin: {
+        _id: superAdmin._id,
+        name: superAdmin.name,
+        email: superAdmin.email,
+        phone: superAdmin.phone,
+      },
+
+      stats: {
+        totalUsers,
+        totalAdmins: admins.length,
+        totalSubusers: subusers.length,
+        totalNormalUsers: normalUsers.length,
+
+        acceptedUsers,
+        rejectedUsers,
+        activeUsers,
+
+        totalLeads,
+        totalFollowups,
+
+        totalWallet: totalWallet[0]?.total || 0,
+
+        totalForms,
+        totalFieldLimits,
+      },
+
+      charts: {
+        monthlyLeads: {
+          labels: monthlyLabels,
+          data: monthlyLeads,
+        },
+
+        monthlyFollowups: {
+          labels: monthlyLabels,
+          data: monthlyFollowups,
+        },
+
+        leadsByStatus: {
+          labels: statuses,
+          data: statusCounts,
+        },
+
+        usersByRole: {
+          labels: ["Admin", "SubUser", "User"],
+          data: [
+            admins.length,
+            subusers.length,
+            normalUsers.length,
+          ],
+        },
+      },
+
+      recentUsers: users.slice(0, 10),
+
+      recentLeads,
+      recentFollowups,
+    });
+
+  } catch (error: any) {
+    console.error("Super Admin Dashboard Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Internal Server Error",
+    });
+  }
+};
 
 
 
