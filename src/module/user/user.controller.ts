@@ -1184,3 +1184,21 @@ export const getAdmin_DashBoard = async (
   }
 };
 
+
+
+export const logoutAdmin = async(  req: Request,res: Response)=>{
+try {
+  
+ res.clearCookie("user_auth", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+  });
+
+  return res.status(200).json({success:true,message:"Logout"})
+
+} catch (error) {
+  return res.status(500).json({success:false,message:error})
+}
+}

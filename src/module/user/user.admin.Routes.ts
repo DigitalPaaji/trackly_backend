@@ -1,6 +1,6 @@
 import express from "express";
 import { verifyAdminMid } from "../../middlewere/verifyAdmin";
-import { getAdmin, getAdmin_DashBoard } from "./user.controller";
+import { getAdmin, getAdmin_DashBoard, logoutAdmin } from "./user.controller";
 // import { getAllUserForSuperAdmin, makeUserAdmin } from "./user.controller";
 // import { verifySuperAdminMid } from "../../middlewere/verifySuperAdmin";
 const routes = express.Router();
@@ -13,6 +13,7 @@ const routes = express.Router();
 
 routes.get("/getadmin",verifyAdminMid,getAdmin);
 routes.get("/getadmin_dashboarddata",verifyAdminMid,getAdmin_DashBoard);
+routes.get("/logout",verifyAdminMid,logoutAdmin);
 
 
 
