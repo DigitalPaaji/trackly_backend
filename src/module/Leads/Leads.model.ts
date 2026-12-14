@@ -18,7 +18,7 @@ const LeadSchema = new Schema({
      createbyModel:{
        type: String,
       required: true,
-      enum: ["User"],
+      enum: ["User","SubUser"],
       },
      fields: {
      type: Map,

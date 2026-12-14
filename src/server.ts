@@ -31,6 +31,8 @@ import followupAdmnRoutes from "./module/followups/followup.Admin.Routes"
 
 import subUserAuthRoutes from "./module/subUser/subUser.Routes"
 import leadSetUpSubUserRoutes from "./module/LeadSetup/leadSetUp.SubUser.Routes"
+import leadSubUserRoutes from "./module/Leads/lead.SubUser.Routes"
+import followupSubUserRoutes from "./module/followups/followup.subUser.Routes"
 
 
 
@@ -112,6 +114,8 @@ app.use("/api/v1/user/followups",followupUserRoute)
 
 app.use("/api/v1/sub_user/auth",subUserAuthRoutes)
 app.use("/api/v1/sub_user/leadsetup",leadSetUpSubUserRoutes)
+app.use("/api/v1/sub_user/leads",leadSubUserRoutes)
+app.use("/api/v1/sub_user/followups",followupSubUserRoutes)
 
 
 // app.use("/api/v1/admin/leadsetup",LeadSetupRoute)

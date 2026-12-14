@@ -38,7 +38,7 @@ export const LoginAll = async (req: Request, res: Response) => {
       });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = email.trim();
 
     const existingUser = await ExixtUser.findOne({
       email: normalizedEmail,
@@ -47,7 +47,7 @@ export const LoginAll = async (req: Request, res: Response) => {
     if (!existingUser) {
       return res.status(401).json({
         success: false,
-        message: "Invalid email or password.",
+        message: "Invalid email or password",
       });
     }
 

@@ -91,12 +91,13 @@ export const getUpComingFollowupsUser= async(req:Request,res:Response)=>{
     start.setHours(0, 0, 0, 0);
 
     const end = new Date(start);
-     if (type === "today") {
+    if (type === "today") {
+       start.setDate(start.getDate()-1);
       end.setDate(end.getDate() + 1);
     } 
     else if (type === "tomorrow") {
-      start.setDate(start.getDate() + 1);
-      end.setDate(end.getDate() + 1);
+      start.setDate(start.getDate()+1);
+      end.setDate(end.getDate() + 2);
     } 
     else if (type === "this_week") {
       const day = start.getDay();
@@ -194,7 +195,7 @@ export const AddFollowAdmin= async(req: Request, res: Response)=>{
         const createbyModel="User";
 
 
-     const myLead = await Lead.findOne({_id:leadId,createby:user._id})
+     const myLead = await Lead.findOne({_id:leadId})
     if(!myLead){
       return res.status(401).json({success:false,message:"Lead not found"})
     }
@@ -270,11 +271,12 @@ export const getUpComingFollowupsAdmin= async(req:Request,res:Response)=>{
 
     const end = new Date(start);
      if (type === "today") {
+       start.setDate(start.getDate()-1);
       end.setDate(end.getDate() + 1);
     } 
     else if (type === "tomorrow") {
-      start.setDate(start.getDate() + 1);
-      end.setDate(end.getDate() + 1);
+      start.setDate(start.getDate()+1);
+      end.setDate(end.getDate() + 2);
     } 
     else if (type === "this_week") {
       const day = start.getDay();
@@ -292,7 +294,7 @@ export const getUpComingFollowupsAdmin= async(req:Request,res:Response)=>{
         message: "Invalid type. Use today, tomorrow or this_week",
       });
     }
-     const leadTable = await LeadSetup.findOne({
+     const leadTable = await LeadSetup.find({
           user: user._id,
         }).lean();
 
@@ -321,22 +323,28 @@ export const getUpComingFollowupsAdmin= async(req:Request,res:Response)=>{
       .lean();
 
     // Format visible fields
-    const visibleFields = leadTable.showInTable || [];
+   const visibleFields = [
+  ...new Set(
+    leadTable.flatMap((item: any) => item.showInTable || [])
+  ),
+];
 
-    const formattedLeads = allLeads.map((lead: any) => {
-      const fields: Record<string, string> = {};
 
-      visibleFields.forEach((item: string) => {
-        fields[item] = lead.fields?.get
-          ? lead.fields.get(item) || ""
-          : lead.fields?.[item] || "";
-      });
 
-      return {
-        ...lead,
-        fields,
-      };
-    });
+ const formattedLeads = allLeads.map((lead: any) => {
+  const fields: Record<string, string> = {};
+
+  visibleFields.forEach((item: string) => {
+    fields[item] = lead.fields?.get
+      ? lead.fields.get(item) || ""
+      : lead.fields?.[item] || "";
+  });
+
+  return {
+    ...lead,
+    fields,
+  };
+});
 
     
 
@@ -358,6 +366,190 @@ export const getUpComingFollowupsAdmin= async(req:Request,res:Response)=>{
 
   }
 }
+
+
+
+export const AddFollowSubuser= async(req: Request, res: Response)=>{
+    try {
+        const {note,nextFollowupsData,leadId}= req.body;
+         const subuser = res.locals.subuser;
+      
+        const createby=subuser._id;
+        const createbyModel="User";
+
+
+     const myLead = await Lead.findOne({_id:leadId})
+    if(!myLead){
+      return res.status(401).json({success:false,message:"Lead not found"})
+    }
+    const followup = await  FollowUp.create({admin_id:null,User_Id:subuser.admin,createby,createbyModel,lead_id:leadId,note:note})
+    
+    myLead.lastFollowup = followup?._id;
+    if(nextFollowupsData){
+
+        myLead.nextFollowup = nextFollowupsData;
+    }
+    else{
+      myLead.nextFollowup=null   
+    }
+    await myLead.save()
+  
+  return res.status(201).json({success:true,message:"Follow up Add",followup })  
+
+    } catch (error) {
+         return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+    }
+}
+
+
+export const getFollowupsSubUser = async(req: Request, res: Response)=>{
+try {
+    const leadID = req.params.id
+    const subuser = res.locals.subuser;
+
+ 
+  const followups = await FollowUp.find({User_Id:subuser.admin,lead_id:leadID}).populate("createby","name")
+
+   return res.status(200).json({success:true,followups})
+
+
+} catch (error) {
+         return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    }); 
+}
+
+}
+
+
+export const deleteFollowupSubUser = async(req:Request,res:Response)=>{
+    try {
+        const followupId = req.params.id
+        const subuser = res.locals.subuser;
+         await FollowUp.findOneAndDelete({_id:followupId,User_Id:subuser.admin});
+       return res.status(200).json({success:true,message:"deleted"})
+
+
+    } catch (error) {
+        return res.status(500).json({success:false,message:error})  
+    }
+}
+
+
+
+
+
+export const getUpComingFollowupsSubUsers= async(req:Request,res:Response)=>{
+  try {
+     const subuser = res.locals.subuser;
+  
+
+    const type = String(req.query.type || "today");
+      const now = new Date();
+
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+
+    const end = new Date(start);
+    if (type === "today") {
+       start.setDate(start.getDate()-1);
+      end.setDate(end.getDate() + 1);
+    } 
+    else if (type === "tomorrow") {
+      start.setDate(start.getDate()+1);
+      end.setDate(end.getDate() + 2);
+    } 
+    else if (type === "this_week") {
+      const day = start.getDay();
+
+      // Monday as first day of week
+      const diff = day === 0 ? -6 : 1 - day;
+
+      start.setDate(start.getDate() + diff);
+      end.setTime(start.getTime());
+      end.setDate(end.getDate() + 7);
+    } 
+    else {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid type. Use today, tomorrow or this_week",
+      });
+    }
+     const leadTable = await LeadSetup.find({
+          assign_sub_user:subuser._id,
+        }).lean();
+
+       if(!leadTable.length){
+          return res.status(404).json({
+            success: false,
+            message: "Lead setup not found",
+          });
+       }
+        const filter: any = {
+       createby:subuser._id,
+      nextFollowup: {
+        $gte: start,
+        $lt: end,
+      },
+    };
+        const status = String(req.query.status || "").trim();
+
+     if (status) {
+      filter.status = status;
+    }
+
+      const allLeads = await Lead.find(filter)
+      .select("_id fields nextFollowup status updatedAt lastFollowup").populate("lastFollowup","note createdAt")
+      .sort({ nextFollowup: 1 })
+      .lean();
+
+    const visibleFields = [
+  ...new Set(
+    leadTable.flatMap((item: any) => item.showInTable || [])
+  ),
+];
+
+const formattedLeads = allLeads.map((lead: any) => {
+  const fields: Record<string, string> = {};
+
+  visibleFields.forEach((item: string) => {
+    fields[item] = lead.fields?.get
+      ? lead.fields.get(item) || ""
+      : lead.fields?.[item] || "";
+  });
+
+  return {
+    ...lead,
+    fields,
+  };
+});
+
+    
+
+   return res.status(200).json({
+      success: true,
+      message: "Follow-ups fetched successfully",
+      type,
+      dateRange: {
+        start,
+        end,
+      },
+      total: formattedLeads.length,
+      data: formattedLeads,
+    });
+
+
+  } catch (error) {
+            return res.status(500).json({success:false,message:error})  
+
+  }
+}
+
+
 
 
 

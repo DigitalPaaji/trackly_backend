@@ -5,8 +5,8 @@ import { tracklyDB } from "../../config/database";
 
 export interface IFollowUp {
   admin_id: mongoose.Types.ObjectId | null;
-  createby: mongoose.Types.ObjectId;
-  createbyModel: "User";
+  createby: mongoose.ObjectId;
+  createbyModel: "User" | "SubUser";
   lead_id: Types.ObjectId;
   User_Id:Types.ObjectId | null;
   note: string;
@@ -32,7 +32,7 @@ const followUpSchema = new Schema<IFollowUp>({
       createbyModel:{
       type: String,
       required: true,
-      enum: ["User"],
+      enum: ["User","SubUser"],
      },
       lead_id:{
         type:mongoose.Schema.Types.ObjectId,

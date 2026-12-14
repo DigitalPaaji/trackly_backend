@@ -262,7 +262,7 @@ leadset.showInTable =show_in_table;
 
 
 
-const oldSubUserId = leadset.assignto?.toString() || "";
+const oldSubUserId = leadset.assign_sub_user?.toString() || "";
     const newSubUserId = assignto?.toString() || "";
 
 if(oldSubUserId !== newSubUserId){
@@ -293,9 +293,11 @@ if (newSubUserId) {
           },
         });
 
-        leadset.assignto = subuser._id;
+        leadset.assign_sub_user = subuser._id;
+        leadset.createbyModel ="SubUser";
       } else {
-        leadset.assignto = undefined;
+        leadset.assign_sub_user = user._id;
+        leadset.createbyModel ="User";
       }
     }
 
