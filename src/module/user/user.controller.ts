@@ -3,7 +3,7 @@ import User from "./user.model";
 import bcrypt from "bcryptjs"
 import { randomInt } from "node:crypto";
 import redis from "../../config/redis";
-import sendSms from "../../config/sendSms";
+import sendSmsWhatsapp from "../../config/sendSmsWhatsapp";
 import { emailQueue } from "../../queues/email.queue";
 import jwt from "jsonwebtoken"
 import ExixtUser from "../ExixtUserModel/Exixtusermodel";
@@ -11,6 +11,7 @@ import SuperAdmin from "../SuperAdmin/superAdmin.Model";
 import LeadSetup, { ILeadField } from "../LeadSetup/LeadSetup.model";
 import Lead from "../Leads/Leads.model";
 import FollowUp from "../followups/followups.model";
+import sendNormalSms from "../../config/sendNormalSms";
 
 
 
@@ -58,7 +59,12 @@ export const SendOtpFormAdmin = async (req: Request,res: Response) => {
     // 5. Business name validation
 
     // 6. Check existing client
-    const alreadyExists = await ExixtUser.findOne({email, phone });
+   const alreadyExists = await ExixtUser.findOne({
+  $or: [
+    { email },
+    { phone }
+  ]
+});
 
     if (alreadyExists) {
       return res.status(409).json({
@@ -68,8 +74,8 @@ export const SendOtpFormAdmin = async (req: Request,res: Response) => {
     }
 
     // 7. Generate OTP
-    // const otp = randomInt(100000, 1000000).toString();
-    const otp = `123456`
+    const otp = randomInt(100000, 1000000).toString();
+    // const otp = `123456`
 
     const cacheKey = `crm-client-verify:${phone}`;
 
@@ -77,16 +83,18 @@ export const SendOtpFormAdmin = async (req: Request,res: Response) => {
     await redis.set(cacheKey, otp,"EX",300);
 
     // 9. Send OTP using Authkey
-    // const smsResult = await sendSms(phone, otp);
+    const smsResult = await sendNormalSms(phone, otp);
+    // const smsResult = await sendSmsWhatsapp(phone, otp);
 
-    // if (!smsResult.success) {
-    //   await redis.del(cacheKey);
+    if (!smsResult.success) {
+      await redis.del(cacheKey);
 
-    //   return res.status(502).json({
-    //     success: false,
-    //     message: "Unable to send OTP. Please try again.",
-    //   });
-    // }
+      return res.status(502).json({
+        success: false,
+        message: "Unable to send OTP. Please try again.",
+      });
+    }
+    
 
   
     return res.status(200).json({
@@ -278,8 +286,10 @@ const validDate = new Date();
 
    await superadmin.save()
 
-
-const fields = getLeadFields(bizcategory);
+   
+ 
+   const fields = getLeadFields(bizcategory);
+ 
 
  const show_in_table = fields.filter((field) => field.showInTable).map((field) => field.label);
 

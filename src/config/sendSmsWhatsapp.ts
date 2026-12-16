@@ -1,7 +1,7 @@
 
 import axios from "axios";
 
-const sendSms = async (mobile: string, otp: string) => {
+const sendSmsWhatsapp = async (mobile: string, otp: string) => {
   try {
      const response = await axios.post(
       "https://console.authkey.io/restapi/requestjson.php",
@@ -42,4 +42,4 @@ const sendSms = async (mobile: string, otp: string) => {
   }
 };
 
-export default sendSms;
+export default sendSmsWhatsapp;

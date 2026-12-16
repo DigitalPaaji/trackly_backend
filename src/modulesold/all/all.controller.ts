@@ -6,7 +6,7 @@ import Admin from "../Admin/admin.model";
 import { SubUser } from "../Subuser/Subuser.model";
 import { randomInt } from "node:crypto";
 import redis from "../../config/redis";
-import sendSms from "../../config/sendSms";
+import sendSms from "../../config/sendSmsWhatsapp";
 import LeadPackage from "../leadpackagesForAdmin/leadPackage.model";
 import { emailQueue } from "../../queues/email.queue";
 import LeadSetup, { ILeadField } from "../LeadSetup/LeadSetup.model";
