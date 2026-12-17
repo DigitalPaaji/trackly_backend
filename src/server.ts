@@ -14,6 +14,7 @@ import LeadSetupForUserRoutes from "./module/LeadSetup/LeadSetupForUser.routes"
 import userPackagUserRoutes from "./module/userPackages/userPackage.User.Routes"
 import userPackageSuperAdminRoutes from "./module/userPackages/userPackage.SuperAdmin.Routes"
 import userSuperAdminRoutes from "./module/user/user.SuperAdmin.Routes"
+import todoSuperAdminRoutes from "./module/Todo/todo.SuperAdmin.Routes"
 
 
 
@@ -24,9 +25,12 @@ import userAdminRoutes from "./module/user/user.admin.Routes"
 import subUserAdminRoutes from "./module/subUser/subUser.Admin.Routes"
 import LeadSetUpAdminRoutes from "./module/LeadSetup/LeadSetUp.admin.Routes"
 import leadAdminRoutes from "./module/Leads/lead.Admin.Routes"
+import todoAdminRoutes from "./module/Todo/todo.admin.Routes"
 
 import followupAdmnRoutes from "./module/followups/followup.Admin.Routes"
 
+import todoUserRoutes from "./module/Todo/todo.user.Routes"
+import todoSubUserRoutes from "./module/Todo/todo.Sub_User.Routes"
 
 
 import subUserAuthRoutes from "./module/subUser/subUser.Routes"
@@ -46,6 +50,12 @@ import followupSubUserRoutes from "./module/followups/followup.subUser.Routes"
 // import allRoutes from "./modules/all/all.routes"
 import TrackleyRoutes from "./module/Trackley/trackley.routes"
 import userTrackeyRoutes from "./module/user/user.Trackley.routes"
+import todoTrackeyRoutes from "./module/Todo/todo.crm.Routes"
+
+
+
+
+
 import ExixtUserRoutes from "./module/ExixtUserModel/exixtUser.Routes"
 
 
@@ -82,6 +92,7 @@ app.get("/ping",(req,res)=>{
 app.use("/api/v1/super-admin/auth",SuperAdminAuthRoute)
 app.use("/api/v1/super-admin/packages",userPackageSuperAdminRoutes)
 app.use("/api/v1/super-admin/users",userSuperAdminRoutes)
+app.use("/api/v1/super-admin/todo",todoSuperAdminRoutes)
 
 
 
@@ -95,6 +106,7 @@ app.use("/api/v1/admin/leadsetup",LeadSetUpAdminRoutes)
 app.use("/api/v1/admin/leads",leadAdminRoutes)
 app.use("/api/v1/admin/followups",followupAdmnRoutes)
 
+app.use("/api/v1/admin/todo",todoAdminRoutes)
 
 
 
@@ -105,6 +117,7 @@ app.use("/api/v1/user/leadsetup",LeadSetupForUserRoutes)
 app.use("/api/v1/user/package",userPackagUserRoutes)
 app.use("/api/v1/user/leads",leadUserRoute)
 app.use("/api/v1/user/followups",followupUserRoute)
+app.use("/api/v1/user/todo",todoUserRoutes)
 
 
 
@@ -116,6 +129,10 @@ app.use("/api/v1/sub_user/auth",subUserAuthRoutes)
 app.use("/api/v1/sub_user/leadsetup",leadSetUpSubUserRoutes)
 app.use("/api/v1/sub_user/leads",leadSubUserRoutes)
 app.use("/api/v1/sub_user/followups",followupSubUserRoutes)
+app.use("/api/v1/sub_user/todo",todoSubUserRoutes)
+
+
+// app.use("/api/v1/sub_user/todo",followupSubUserRoutes)
 
 
 // app.use("/api/v1/admin/leadsetup",LeadSetupRoute)
@@ -145,6 +162,7 @@ app.use("/api/v1/trackley/superadmin",trackleySuperAdminAuthRoute)
 
 app.use("/api/v1/trackley/auth",TrackleyRoutes)
 app.use("/api/v1/trackley/users",userTrackeyRoutes)
+app.use("/api/v1/trackley/todo",todoTrackeyRoutes)
 
 
 
